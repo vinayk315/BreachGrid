@@ -1,7 +1,119 @@
 [project]
-name = "backend"
-version = "0.1.0"
-description = "Add your description here"
+name = "sentinel-x"
+version = "0.1.0.dev0"
+description = "See where in the building a security alert is happening"
 readme = "README.md"
-requires-python = ">=3.14"
-dependencies = []
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.16",
+    "argon2-cffi>=25.1",
+    "fastapi>=0.116",
+    "pydantic-settings>=2.10",
+    "sqlalchemy>=2.0.41",
+    "uvicorn>=0.35",
+]
+
+[dependency-groups]
+dev = [
+    "httpx2",
+    "import-linter>=2.3",
+    "jsonschema[format]>=4.24",
+    "mypy>=1.16",
+    "openapi-spec-validator>=0.7",
+    "pip-audit>=2.9",
+    "pytest>=8.4",
+    "pytest-cov>=6.2",
+    "pyyaml>=6.0",
+    "ruff>=0.12",
+    "types-jsonschema",
+    "types-pyyaml",
+]
+
+[project.scripts]
+sentinel = "sentinel.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["sentinel"]
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF", "PT", "C4", "DTZ", "T20", "ANN", "ASYNC"]
+ignore = ["ANN401"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S", "ANN"]
+"sentinel/cli.py" = ["T20"]  # the command line prints on purpose
+
+[tool.mypy]
+strict = true
+packages = ["sentinel"]
+plugins = ["pydantic.mypy"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["error"]
+
+[tool.coverage.run]
+source = ["sentinel"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true
+skip_covered = true
+
+# Module boundaries from docs/ARCHITECTURE.md. Run with: lint-imports
+[tool.importlinter]
+root_packages = ["sentinel"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Shared platform code does not depend on modules"
+type = "layers"
+layers = [
+    "sentinel.cli",
+    "sentinel.main",
+    "sentinel.demo",
+    "sentinel.live",
+    "sentinel.alerts",
+    "sentinel.twin",
+    "sentinel.identity",
+    "sentinel.audit",
+    "sentinel.platform",
+]
+
+[[tool.importlinter.contracts]]
+name = "Business rules do not depend on the web framework or the database"
+type = "forbidden"
+source_modules = ["sentinel.identity.rules", "sentinel.audit.rules", "sentinel.twin.rules", "sentinel.alerts.rules"]
+forbidden_modules = ["fastapi", "starlette", "sqlalchemy"]
+
+[[tool.importlinter.contracts]]
+name = "Only the audit module touches audit tables"
+type = "protected"
+protected_modules = ["sentinel.audit.tables"]
+allowed_importers = ["sentinel.audit"]
+
+[[tool.importlinter.contracts]]
+name = "Only the identity module touches identity tables"
+type = "protected"
+protected_modules = ["sentinel.identity.tables"]
+allowed_importers = ["sentinel.identity"]
+
+[[tool.importlinter.contracts]]
+name = "Only the twin module touches building tables"
+type = "protected"
+protected_modules = ["sentinel.twin.tables"]
+allowed_importers = ["sentinel.twin"]
+
+[[tool.importlinter.contracts]]
+name = "Only the alerts module touches alert tables"
+type = "protected"
+protected_modules = ["sentinel.alerts.tables"]
+allowed_importers = ["sentinel.alerts"]

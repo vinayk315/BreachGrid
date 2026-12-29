@@ -4,7 +4,7 @@ info:
   version: 0.1.0
   description: |
     Contract for v0.1. Front-end types are generated from this file, and responses are tested against it.
-    Errors use RFC 9457 problem details. Breaking changes need a new path version.
+    Errors use RFC 9457 problem details. Any call can also answer 413 (request too large), 500 or 503. Breaking changes need a new path version.
 servers:
   - url: /api/v1
 security:
@@ -15,6 +15,7 @@ tags:
   - {name: assets}
   - {name: alerts}
   - {name: ingest}
+  - {name: demo}
   - {name: audit}
 
 paths:
@@ -44,6 +45,7 @@ paths:
               schema: {type: string}
           content: {application/json: {schema: {$ref: '#/components/schemas/Session'}}}
         '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
         '422': {$ref: '#/components/responses/Problem'}
         '429': {$ref: '#/components/responses/TooMany'}
     get:
@@ -204,6 +206,19 @@ paths:
         '429': {$ref: '#/components/responses/TooMany'}
         '503': {$ref: '#/components/responses/Problem'}
 
+  /demo:
+    post:
+      tags: [demo]
+      operationId: playDemo
+      summary: Load the sample office and play a simulated intrusion (admin)
+      description: 409 means a demo is already playing, or this installation has a real building.
+      parameters: [{$ref: '#/components/parameters/Csrf'}]
+      responses:
+        '202': {description: Started}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+
   /audit:
     get:
       tags: [audit]
@@ -308,7 +323,7 @@ components:
         - type: object
           required: [evidence, history]
           properties:
-            evidence: {type: object, description: Untrusted data from the source. Show as text only.}
+            evidence: {type: object, additionalProperties: true, description: Untrusted data from the source. Show as text only.}
             history: {type: array, items: {$ref: '#/components/schemas/AuditEntry'}}
     NewAlert:
       type: object
@@ -322,15 +337,16 @@ components:
         severity: {$ref: '#/components/schemas/Severity'}
         technique: {type: string, pattern: '^T\d{4}(\.\d{3})?$'}
         occurred_at: {type: string, format: date-time}
-        evidence: {type: object, description: Up to 16 KB of JSON}
+        evidence: {type: object, additionalProperties: true, description: Up to 16 KB of JSON}
     State:
       type: object
-      required: [cursor, spaces, assets, alerts]
+      required: [cursor, spaces, assets, alerts, people]
       properties:
         cursor: {type: string}
         spaces: {type: array, items: {$ref: '#/components/schemas/Space'}}
         assets: {type: array, items: {$ref: '#/components/schemas/Asset'}}
         alerts: {type: array, description: Active alerts only, items: {$ref: '#/components/schemas/Alert'}}
+        people: {type: array, description: Names for assignees and history, items: {$ref: '#/components/schemas/User'}}
     AuditEntry:
       type: object
       required: [seq, at, actor, action, subject, detail]
@@ -340,4 +356,4 @@ components:
         actor: {type: string}
         action: {type: string}
         subject: {type: string}
-        detail: {type: object}
+        detail: {type: object, additionalProperties: true}

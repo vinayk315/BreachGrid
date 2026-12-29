@@ -85,6 +85,7 @@ out of date** and dims the building. Out-of-date green is more dangerous than no
   with the alerts it came from.
 - Active means `open`, `acknowledged` or `in_progress`.
 - A repeat matches on source, rule and device while an alert is active. After it closes, a repeat opens a new one.
+- A group of repeats keeps its worst severity and its latest evidence.
 - Every edit sends the `version` it was based on. If someone else changed it first, the server answers 409.
 
 ## When something fails
@@ -117,13 +118,14 @@ a colour.
 ```text
 backend/
   sentinel/
-    identity/ twin/ alerts/ audit/   one folder per module
+    identity/ twin/ alerts/ audit/ live/   one folder per module
+    demo.py                          sample office and simulation
     platform/                        settings, database, event bus, logging
     main.py
   migrations/
   tests/
 frontend/src/
-  features/ building/ alerts/ session/
+  features/ building/ alerts/ live/ session/ activity/ workspace/
   shared/
 contracts/                           openapi.yaml, schema.sql
 tools/                               checks run in CI
@@ -147,8 +149,8 @@ worker is configured.
 
 - Structured JSON logs with a request ID. Secrets, session tokens and alert bodies are never logged.
 - `/health/live` means the process is running. `/health/ready` means it can serve requests.
-- `/metrics` exposes alerts accepted, rejected and unplaced, intake latency, open streams and time from accepted
-  to published. It is available only on the internal port.
+- `/metrics` exposes alerts accepted, rejected and unplaced, intake time and open streams.
+  It is off by default and answers only on 127.0.0.1, on a separate port.
 
 ## Quality gates
 

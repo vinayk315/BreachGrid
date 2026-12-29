@@ -120,5 +120,6 @@ CREATE TABLE audit_log (
   prev_hash  TEXT NOT NULL CHECK (length(prev_hash) = 64),
   hash       TEXT NOT NULL UNIQUE CHECK (length(hash) = 64)
 );
+CREATE INDEX audit_subject ON audit_log(subject, seq);
 CREATE TRIGGER audit_no_update BEFORE UPDATE ON audit_log BEGIN SELECT RAISE(ABORT, 'audit log is append only'); END;
 CREATE TRIGGER audit_no_delete BEFORE DELETE ON audit_log BEGIN SELECT RAISE(ABORT, 'audit log is append only'); END;

@@ -48,6 +48,9 @@ usernames and commands that end up in alert text.
 | Vulnerable dependency | Lock files, audit in CI, automatic update requests | CI |
 | Secret in the repository | Secret scan before commit and in CI | CI |
 
+The per-account limit has a cost: someone who knows an email address can keep that account from signing in for
+15 minutes at a time. Existing sessions are not affected. Single sign-on in v1.0 removes this trade-off.
+
 The hash chain makes tampering **detectable**. It cannot stop someone who controls the whole server, which is
 why the daily hash is stored elsewhere.
 
@@ -99,5 +102,5 @@ covers the same problem.
 
 ## Secure defaults
 
-The first administrator password is generated once at setup, and there is no default account. The service listens on
+The first administrator chooses a password at setup. It is never shown, and there is no default account. The service listens on
 127.0.0.1 until TLS is configured. Debug mode refuses to start on a public address.
