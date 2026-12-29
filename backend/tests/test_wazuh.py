@@ -10,7 +10,7 @@ import pytest
 
 from tests.test_platform import SCHEMA
 
-SCRIPT = SCHEMA.parents[1] / "integrations" / "wazuh" / "custom-sentinel"
+SCRIPT = SCHEMA.parents[1] / "integrations" / "wazuh" / "custom-breachgrid"
 BRUTE_FORCE = {
     "timestamp": "2026-12-01T10:20:30.123+0000",
     "rule": {
@@ -32,8 +32,8 @@ BRUTE_FORCE = {
 
 @pytest.fixture(scope="module")
 def connector():
-    loader = importlib.machinery.SourceFileLoader("custom_sentinel", str(SCRIPT))
-    module = importlib.util.module_from_spec(importlib.util.spec_from_loader("custom_sentinel", loader))
+    loader = importlib.machinery.SourceFileLoader("custom_breachgrid", str(SCRIPT))
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader("custom_breachgrid", loader))
     loader.exec_module(module)
     return module
 
@@ -112,10 +112,10 @@ def test_retries_and_reports(connector, monkeypatch, tmp_path, answers, calls, c
     monkeypatch.setattr(connector, "LOG", str(tmp_path / "log"))
     file = tmp_path / "alert"
     file.write_text(json.dumps(BRUTE_FORCE))
-    assert connector.main(["custom-sentinel", str(file), "sx_key", "http://localhost:8400/"]) == code
+    assert connector.main(["custom-breachgrid", str(file), "bg_key", "http://localhost:8400/"]) == code
     assert len(made) == calls
     assert made[0].full_url == "http://localhost:8400/api/v1/ingest/alerts"
     if code:
         log = (tmp_path / "log").read_text()
         assert "1796120430.51234 was not delivered" in log
-        assert "sx_key" not in log
+        assert "bg_key" not in log

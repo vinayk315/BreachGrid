@@ -2,9 +2,9 @@
 
 import pytest
 
-from sentinel.identity.rules import Role
-from sentinel.twin.importing import read_devices
-from sentinel.twin.rules import Area, layout_problem
+from breachgrid.identity.rules import Role
+from breachgrid.twin.importing import read_devices
+from breachgrid.twin.rules import Area, layout_problem
 
 
 @pytest.fixture

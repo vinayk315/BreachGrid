@@ -1,4 +1,4 @@
-"""Runs migrations on the connection opened by sentinel.platform.database."""
+"""Runs migrations on the connection opened by breachgrid.platform.database."""
 
 from alembic import context
 

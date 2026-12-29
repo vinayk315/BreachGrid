@@ -1,5 +1,5 @@
-# SENTINEL-X with PostgreSQL and automatic HTTPS. Instructions: docs/OPERATIONS.md
-name: sentinel-x
+# BreachGrid with PostgreSQL and automatic HTTPS. Instructions: docs/OPERATIONS.md
+name: breachgrid
 
 services:
   app:
@@ -8,11 +8,11 @@ services:
     depends_on: {db: {condition: service_healthy}}
     env_file: [{path: .env, required: true}]
     environment:
-      SENTINEL_DATABASE_URL: postgresql://sentinel:${DB_PASSWORD:?copy .env.example to .env first}@db/sentinel
-      SENTINEL_ALLOWED_HOSTS: '["${SITE:?}", "localhost"]'
-      SENTINEL_PUBLIC_URL: https://${SITE}
-      SENTINEL_BEHIND_TLS: "true"
-      SENTINEL_TRUSTED_PROXY: 172.30.77.2
+      BREACHGRID_DATABASE_URL: postgresql://breachgrid:${DB_PASSWORD:?copy .env.example to .env first}@db/breachgrid
+      BREACHGRID_ALLOWED_HOSTS: '["${SITE:?}", "localhost"]'
+      BREACHGRID_PUBLIC_URL: https://${SITE}
+      BREACHGRID_BEHIND_TLS: "true"
+      BREACHGRID_TRUSTED_PROXY: 172.30.77.2
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]
@@ -23,11 +23,11 @@ services:
     image: postgres:17
     restart: unless-stopped
     environment:
-      POSTGRES_USER: sentinel
-      POSTGRES_DB: sentinel
+      POSTGRES_USER: breachgrid
+      POSTGRES_DB: breachgrid
       POSTGRES_PASSWORD: ${DB_PASSWORD}
     volumes: [db:/var/lib/postgresql/data]
-    healthcheck: {test: [CMD, pg_isready, -U, sentinel], interval: 3s, retries: 20}
+    healthcheck: {test: [CMD, pg_isready, -U, breachgrid], interval: 3s, retries: 20}
     networks: [inside]
 
   proxy:

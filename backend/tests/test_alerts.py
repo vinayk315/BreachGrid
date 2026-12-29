@@ -5,10 +5,10 @@ from datetime import timedelta
 
 import pytest
 
-from sentinel.alerts import service
-from sentinel.alerts.rules import CLOSED, MOVES, Severity, Status, may_move, worst
-from sentinel.identity.rules import Role
-from sentinel.platform.clock import now
+from breachgrid.alerts import service
+from breachgrid.alerts.rules import CLOSED, MOVES, Severity, Status, may_move, worst
+from breachgrid.identity.rules import Role
+from breachgrid.platform.clock import now
 
 URL = "/api/v1/alerts"
 
@@ -33,7 +33,7 @@ def handle(client, sign_in):
 
 def test_r2_only_a_valid_key_is_accepted(client, send, state, app):
     assert send().status_code == 202
-    for key in ("", "sx_wrong"):
+    for key in ("", "bg_wrong"):
         assert send(key=key).status_code == 401
     app.state.alerts.disable_source("Test source")
     assert send().status_code == 401

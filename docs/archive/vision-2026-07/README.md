@@ -1,7 +1,7 @@
 # Original vision, July 2026
 
-The full enterprise design for SENTINEL-X. It is kept as a source of ideas for later versions and is **not** the
-current plan. Where it differs from [the plan](../../PLAN.md) or [the decisions](../../adr/README.md), those win.
+The full enterprise design, written when the project was called SENTINEL-X. It is kept as a source of ideas for later versions
+and is **not** the current plan. Where it differs from [the plan](../../PLAN.md) or [the decisions](../../adr/README.md), those win.
 
 | Document | Still useful for |
 |---|---|

@@ -4,11 +4,11 @@ import time
 
 import pytest
 
-from sentinel import demo as demo_module
-from sentinel.demo import DEVICES, FLOORS, SCRIPT, Demo
-from sentinel.identity.rules import Role
-from sentinel.twin import service as twin
-from sentinel.twin.rules import free_spot
+from breachgrid import demo as demo_module
+from breachgrid.demo import DEVICES, FLOORS, SCRIPT, Demo
+from breachgrid.identity.rules import Role
+from breachgrid.twin import service as twin
+from breachgrid.twin.rules import free_spot
 
 
 @pytest.fixture

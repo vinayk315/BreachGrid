@@ -1,29 +1,29 @@
 # Wazuh connector
 
-Every Wazuh alert at or above a level you choose appears in SENTINEL-X, in the room of the affected machine.
+Every Wazuh alert at or above a level you choose appears in BreachGrid, in the room of the affected machine.
 
 CI proves this on every change: it starts a real Wazuh manager, writes failed logins to a log file, and checks that the
 right room receives the alert.
 
 ## Before you start
 
-- SENTINEL-X is running and has a building.
-- Each device in SENTINEL-X has **the same hostname as its Wazuh agent**. Other alerts still arrive, as unplaced.
+- BreachGrid is running and has a building.
+- Each device in BreachGrid has **the same hostname as its Wazuh agent**. Other alerts still arrive, as unplaced.
 
 ## Install
 
-1. In the `backend` folder of SENTINEL-X, create a key. It is shown once.
+1. In the `backend` folder of BreachGrid, create a key. It is shown once.
 
    ```
-   uv run sentinel add-source --name Wazuh
+   uv run breachgrid add-source --name Wazuh
    ```
 
 2. Copy the connector into the Wazuh manager. For the Docker single-node setup, run this in this folder:
 
    ```
-   docker cp custom-sentinel single-node-wazuh.manager-1:/var/ossec/integrations/custom-sentinel
-   docker exec single-node-wazuh.manager-1 chown root:wazuh /var/ossec/integrations/custom-sentinel
-   docker exec single-node-wazuh.manager-1 chmod 750 /var/ossec/integrations/custom-sentinel
+   docker cp custom-breachgrid single-node-wazuh.manager-1:/var/ossec/integrations/custom-breachgrid
+   docker exec single-node-wazuh.manager-1 chown root:wazuh /var/ossec/integrations/custom-breachgrid
+   docker exec single-node-wazuh.manager-1 chmod 750 /var/ossec/integrations/custom-breachgrid
    ```
 
 3. Add this inside `<ossec_config>` in the manager's configuration. With Docker, that is
@@ -31,7 +31,7 @@ right room receives the alert.
 
    ```xml
    <integration>
-     <name>custom-sentinel</name>
+     <name>custom-breachgrid</name>
      <hook_url>http://host.docker.internal:8400</hook_url>
      <api_key>THE KEY FROM STEP 1</api_key>
      <level>5</level>
@@ -42,11 +42,11 @@ right room receives the alert.
 4. Restart the manager: `docker restart single-node-wazuh.manager-1`
 
 `host.docker.internal` is how a container reaches your own computer with Docker Desktop. On another machine, use the HTTPS
-address of SENTINEL-X instead. The key must never travel over plain HTTP on a network.
+address of BreachGrid instead. The key must never travel over plain HTTP on a network.
 
 ## Severity
 
-| Wazuh level | SENTINEL-X |
+| Wazuh level | BreachGrid |
 |---|---|
 | 0 to 6 | Low |
 | 7 to 11 | Medium |
@@ -64,5 +64,5 @@ docker exec single-node-wazuh.manager-1 tail /var/ossec/logs/integrations.log
 | Message | Meaning |
 |---|---|
 | `HTTP Error 401` | The key is wrong or the source was disabled |
-| `HTTP Error 400` | SENTINEL-X does not know the address you used. Add its host name to `SENTINEL_ALLOWED_HOSTS` |
-| `Connection refused` | SENTINEL-X is not running, or the port is different |
+| `HTTP Error 400` | BreachGrid does not know the address you used. Add its host name to `BREACHGRID_ALLOWED_HOSTS` |
+| `Connection refused` | BreachGrid is not running, or the port is different |

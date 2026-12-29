@@ -1,4 +1,4 @@
--- SENTINEL-X reference schema for PostgreSQL 14+. The same rules as schema.sql, in PostgreSQL's own terms.
+-- BreachGrid reference schema for PostgreSQL 14+. The same rules as schema.sql, in PostgreSQL's own terms.
 -- tests run against both databases, so the two files cannot drift apart unnoticed.
 
 CREATE COLLATION ignore_case (provider = icu, locale = 'und-u-ks-level2', deterministic = false);

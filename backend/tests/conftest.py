@@ -11,12 +11,12 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import make_url
 
-from sentinel.demo import load_sample_office
-from sentinel.identity.rules import Role
-from sentinel.identity.service import Identity
-from sentinel.main import create_app, open_database
-from sentinel.platform.database import Database
-from sentinel.platform.settings import Settings
+from breachgrid.demo import load_sample_office
+from breachgrid.identity.rules import Role
+from breachgrid.identity.service import Identity
+from breachgrid.main import create_app, open_database
+from breachgrid.platform.database import Database
+from breachgrid.platform.settings import Settings
 
 FAST_HASHER = PasswordHasher(time_cost=1, memory_cost=8, parallelism=1)
 
@@ -37,7 +37,7 @@ def template() -> Iterator[str]:
     if not POSTGRESQL:
         yield ""
         return
-    name = "sentinel_test_template"
+    name = "breachgrid_test_template"
     with psycopg.connect(POSTGRESQL, autocommit=True) as server:
         server.execute(f"DROP DATABASE IF EXISTS {name}")
         server.execute(f"CREATE DATABASE {name}")
@@ -54,7 +54,7 @@ def database_url(template: str) -> Iterator[str]:
     if not template:
         yield ""
         return
-    name = f"sentinel_test_{uuid4().hex}"
+    name = f"breachgrid_test_{uuid4().hex}"
     with psycopg.connect(POSTGRESQL, autocommit=True) as server:
         server.execute(f"CREATE DATABASE {name} TEMPLATE {template}")
         yield make_url(POSTGRESQL).set(database=name).render_as_string(False)
@@ -65,7 +65,7 @@ def database_url(template: str) -> Iterator[str]:
 def settings(tmp_path: Path, database_url: str) -> Settings:
     web = tmp_path / "web"
     web.mkdir()
-    (web / "index.html").write_text("<!doctype html><title>SENTINEL-X</title>")
+    (web / "index.html").write_text("<!doctype html><title>BreachGrid</title>")
     return Settings(
         data_dir=tmp_path / "data", database_url=database_url, web_dir=web, allowed_hosts=["testserver"]
     )

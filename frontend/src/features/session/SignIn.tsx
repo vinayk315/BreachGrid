@@ -4,7 +4,7 @@ import { BuildingDrawing } from '../../shared/ui/BuildingDrawing'
 import { COMPANY_SIGN_IN, useSignIn, useSignInMethods } from './session'
 
 function explain(error: Error): string {
-  if (!(error instanceof ApiError)) return 'The server cannot be reached. Check that SENTINEL-X is running.'
+  if (!(error instanceof ApiError)) return 'The server cannot be reached. Check that BreachGrid is running.'
   if (error.status === 401 || error.status === 422) return 'The email or password is not correct.'
   if (error.status === 429) {
     const minutes = Math.ceil((error.retryAfter ?? 60) / 60)
@@ -41,7 +41,7 @@ export function SignIn() {
         <BuildingDrawing />
       </div>
       <form onSubmit={submit}>
-        <h1>SENTINEL-X</h1>
+        <h1>BreachGrid</h1>
         <p>Sign in to see the building.</p>
         {methods?.company && (
           <a className="button" href={COMPANY_SIGN_IN}>
