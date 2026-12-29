@@ -38,6 +38,7 @@ def _post(url: str, body: dict[str, Any], headers: dict[str, str]) -> Any:
         with urllib.request.build_opener(_NoRedirect).open(request, timeout=TIMEOUT) as response:
             return json.loads(response.read(MAX_RESPONSE))
     except urllib.error.HTTPError as error:
+        error.close()
         raise ModelUnavailable(f"HTTP {error.code}") from None
     except (OSError, ValueError) as error:
         raise ModelUnavailable(type(error).__name__) from None
