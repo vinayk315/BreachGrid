@@ -1,0 +1,343 @@
+openapi: 3.1.0
+info:
+  title: SENTINEL-X API
+  version: 0.1.0
+  description: |
+    Contract for v0.1. Front-end types are generated from this file, and responses are tested against it.
+    Errors use RFC 9457 problem details. Breaking changes need a new path version.
+servers:
+  - url: /api/v1
+security:
+  - session: []
+tags:
+  - {name: session}
+  - {name: live}
+  - {name: assets}
+  - {name: alerts}
+  - {name: ingest}
+  - {name: audit}
+
+paths:
+  /session:
+    post:
+      tags: [session]
+      operationId: signIn
+      summary: Sign in and receive a session cookie
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, password]
+              properties:
+                email: {type: string, format: email, maxLength: 254}
+                password: {type: string, format: password, minLength: 1, maxLength: 256}
+      responses:
+        '200':
+          description: Signed in
+          headers:
+            Set-Cookie:
+              description: "__Host-session; HttpOnly; Secure; SameSite=Strict"
+              schema: {type: string}
+          content: {application/json: {schema: {$ref: '#/components/schemas/Session'}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        '429': {$ref: '#/components/responses/TooMany'}
+    get:
+      tags: [session]
+      operationId: getSession
+      summary: The signed-in user
+      responses:
+        '200': {description: Current session, content: {application/json: {schema: {$ref: '#/components/schemas/Session'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [session]
+      operationId: signOut
+      summary: Sign out and revoke the session
+      parameters: [{$ref: '#/components/parameters/Csrf'}]
+      responses:
+        '204': {description: Signed out}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+
+  /state:
+    get:
+      tags: [live]
+      operationId: getState
+      summary: Snapshot of the building, devices and active alerts
+      responses:
+        '200': {description: Snapshot, content: {application/json: {schema: {$ref: '#/components/schemas/State'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+
+  /stream:
+    get:
+      tags: [live]
+      operationId: streamChanges
+      summary: Live changes as server-sent events
+      description: |
+        Event names are `alert.changed` (data is an Alert), `asset.changed` (data is an Asset), `heartbeat` every
+        5 seconds, and `reset`, which means the client must load `/state` again. The SSE `id` is the cursor.
+      parameters:
+        - {name: after, in: query, required: true, description: Cursor from `/state` or the last event, schema: {type: string, maxLength: 64}}
+      responses:
+        '200': {description: Event stream, content: {text/event-stream: {schema: {type: string}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+
+  /assets/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    patch:
+      tags: [assets]
+      operationId: updateAsset
+      summary: Move or edit a device (admin)
+      parameters: [{$ref: '#/components/parameters/Csrf'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version]
+              properties:
+                version: {type: integer, minimum: 1}
+                room_id: {type: [string, 'null'], format: uuid}
+                owner: {type: [string, 'null'], maxLength: 80}
+                criticality: {type: integer, minimum: 1, maximum: 4}
+      responses:
+        '200': {description: Updated, content: {application/json: {schema: {$ref: '#/components/schemas/Asset'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+
+  /alerts:
+    get:
+      tags: [alerts]
+      operationId: listAlerts
+      summary: Search current and past alerts, newest first
+      parameters:
+        - {name: status, in: query, schema: {type: array, items: {$ref: '#/components/schemas/Status'}}}
+        - {name: severity, in: query, schema: {type: array, items: {$ref: '#/components/schemas/Severity'}}}
+        - {name: room_id, in: query, schema: {type: string, format: uuid}}
+        - {name: unplaced, in: query, schema: {type: boolean}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+        - {name: page, in: query, description: "`next_page` from the previous response", schema: {type: string, maxLength: 200}}
+      responses:
+        '200':
+          description: One page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_page]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Alert'}}
+                  next_page: {type: [string, 'null']}
+        '401': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+
+  /alerts/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      tags: [alerts]
+      operationId: getAlert
+      summary: One alert with its evidence and history
+      responses:
+        '200': {description: Alert, content: {application/json: {schema: {$ref: '#/components/schemas/AlertDetail'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+    patch:
+      tags: [alerts]
+      operationId: updateAlert
+      summary: Change status or assignee (analyst, admin)
+      description: 409 means an illegal status move or an out-of-date `version`.
+      parameters: [{$ref: '#/components/parameters/Csrf'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version]
+              properties:
+                version: {type: integer, minimum: 1}
+                status: {$ref: '#/components/schemas/Status'}
+                assignee_id: {type: [string, 'null'], format: uuid}
+                note: {type: string, maxLength: 2000}
+      responses:
+        '200': {description: Updated, content: {application/json: {schema: {$ref: '#/components/schemas/Alert'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+
+  /ingest/alerts:
+    post:
+      tags: [ingest]
+      operationId: ingestAlert
+      summary: Submit an alert from a source
+      security: [{sourceKey: []}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/NewAlert'}}}
+      responses:
+        '202':
+          description: Stored. A repeat of an `external_id` returns the same alert.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [alert_id, placed, repeated]
+                properties:
+                  alert_id: {type: string, format: uuid}
+                  placed: {type: boolean, description: False when no device matched}
+                  repeated: {type: boolean}
+        '401': {$ref: '#/components/responses/Problem'}
+        '413': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        '429': {$ref: '#/components/responses/TooMany'}
+        '503': {$ref: '#/components/responses/Problem'}
+
+  /audit:
+    get:
+      tags: [audit]
+      operationId: listAudit
+      summary: Audit entries, newest first (admin)
+      parameters:
+        - {name: before, in: query, schema: {type: integer, minimum: 1}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      responses:
+        '200': {description: Entries, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/AuditEntry'}}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+
+components:
+  securitySchemes:
+    session: {type: apiKey, in: cookie, name: __Host-session}
+    sourceKey: {type: http, scheme: bearer, description: One key per source}
+  parameters:
+    Id: {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    Csrf: {name: X-CSRF-Token, in: header, required: true, description: Value from the session response, schema: {type: string}}
+  responses:
+    Problem: {description: Problem details, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+    TooMany:
+      description: Too many requests
+      headers: {Retry-After: {description: Seconds to wait, schema: {type: integer}}}
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+  schemas:
+    Severity: {type: string, enum: [low, medium, high, critical]}
+    Status: {type: string, enum: [open, acknowledged, in_progress, resolved, false_positive]}
+    Role: {type: string, enum: [viewer, analyst, admin]}
+    Problem:
+      type: object
+      required: [type, title, status, request_id]
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        detail: {type: string}
+        request_id: {type: string}
+    User:
+      type: object
+      required: [id, name, role]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        role: {$ref: '#/components/schemas/Role'}
+    Session:
+      type: object
+      required: [user, csrf_token, expires_at]
+      properties:
+        user: {$ref: '#/components/schemas/User'}
+        csrf_token: {type: string}
+        expires_at: {type: string, format: date-time}
+    Space:
+      type: object
+      required: [id, parent_id, kind, name, position, size]
+      properties:
+        id: {type: string, format: uuid}
+        parent_id: {type: [string, 'null'], format: uuid}
+        kind: {type: string, enum: [building, floor, room]}
+        name: {type: string}
+        position: {$ref: '#/components/schemas/Vector'}
+        size: {$ref: '#/components/schemas/Vector'}
+    Vector:
+      description: Metres. In a size, x is width, y is height and z is depth.
+      type: object
+      required: [x, y, z]
+      properties: {x: {type: number}, y: {type: number}, z: {type: number}}
+    Asset:
+      type: object
+      required: [id, room_id, hostname, ip, kind, criticality, owner, position, version]
+      properties:
+        id: {type: string, format: uuid}
+        room_id: {type: [string, 'null'], format: uuid}
+        hostname: {type: string}
+        ip: {type: [string, 'null']}
+        kind: {type: string, enum: [workstation, server, network, printer, camera, iot]}
+        criticality: {type: integer, minimum: 1, maximum: 4}
+        owner: {type: [string, 'null']}
+        position: {$ref: '#/components/schemas/Vector'}
+        version: {type: integer}
+    Alert:
+      type: object
+      required: [id, asset_id, reported_host, rule, title, severity, technique, status, assignee_id, count, first_seen_at, last_seen_at, version]
+      properties:
+        id: {type: string, format: uuid}
+        asset_id: {type: [string, 'null'], format: uuid, description: Null when unplaced}
+        reported_host: {type: string}
+        rule: {type: string}
+        title: {type: string}
+        severity: {$ref: '#/components/schemas/Severity'}
+        technique: {type: [string, 'null'], description: MITRE ATT&CK technique, examples: [T1110.001]}
+        status: {$ref: '#/components/schemas/Status'}
+        assignee_id: {type: [string, 'null'], format: uuid}
+        count: {type: integer, minimum: 1}
+        first_seen_at: {type: string, format: date-time}
+        last_seen_at: {type: string, format: date-time}
+        version: {type: integer}
+    AlertDetail:
+      allOf:
+        - {$ref: '#/components/schemas/Alert'}
+        - type: object
+          required: [evidence, history]
+          properties:
+            evidence: {type: object, description: Untrusted data from the source. Show as text only.}
+            history: {type: array, items: {$ref: '#/components/schemas/AuditEntry'}}
+    NewAlert:
+      type: object
+      additionalProperties: false
+      required: [external_id, host, rule, title, severity, occurred_at]
+      properties:
+        external_id: {type: string, minLength: 1, maxLength: 128, description: The source's own ID. Makes retries safe.}
+        host: {type: string, minLength: 1, maxLength: 253, description: Hostname or IP address}
+        rule: {type: string, minLength: 1, maxLength: 64}
+        title: {type: string, minLength: 1, maxLength: 200}
+        severity: {$ref: '#/components/schemas/Severity'}
+        technique: {type: string, pattern: '^T\d{4}(\.\d{3})?$'}
+        occurred_at: {type: string, format: date-time}
+        evidence: {type: object, description: Up to 16 KB of JSON}
+    State:
+      type: object
+      required: [cursor, spaces, assets, alerts]
+      properties:
+        cursor: {type: string}
+        spaces: {type: array, items: {$ref: '#/components/schemas/Space'}}
+        assets: {type: array, items: {$ref: '#/components/schemas/Asset'}}
+        alerts: {type: array, description: Active alerts only, items: {$ref: '#/components/schemas/Alert'}}
+    AuditEntry:
+      type: object
+      required: [seq, at, actor, action, subject, detail]
+      properties:
+        seq: {type: integer}
+        at: {type: string, format: date-time}
+        actor: {type: string}
+        action: {type: string}
+        subject: {type: string}
+        detail: {type: object}
