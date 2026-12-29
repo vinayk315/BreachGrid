@@ -5,14 +5,15 @@ import {
   explain,
   unwrap,
   type AlertDetail,
-  type AuditEntry,
   type Session,
   type State,
   type Status,
 } from '../../shared/api/client'
 import { SeverityLabel } from '../../shared/ui/labels'
+import { History } from '../../shared/ui/History'
 import { showTime, STATUS_NAMES } from '../../shared/ui/names'
 import { roomOf, type Building, type Selection } from '../building/model'
+import { AlertIncident } from '../incidents/AlertIncident'
 import { isActive } from '../live/state'
 
 interface Action {
@@ -41,12 +42,13 @@ const ACTIONS: Record<Status, Action[]> = {
 interface Props {
   id: string
   building: Building
-  people: State['people']
+  state: State
   session: Session
   onSelect: (selection: Selection) => void
 }
 
-export function AlertDetails({ id, building, people, session, onSelect }: Props) {
+export function AlertDetails({ id, building, state, session, onSelect }: Props) {
+  const { people } = state
   const { data: alert, error } = useQuery({
     queryKey: ['alert', id],
     queryFn: async () => unwrap(await api.GET('/alerts/{id}', { params: { path: { id } } })),
@@ -119,6 +121,7 @@ export function AlertDetails({ id, building, people, session, onSelect }: Props)
             : `${alert.count} times, ${showTime(alert.first_seen_at)} to ${showTime(alert.last_seen_at)}`}
         </dd>
       </dl>
+      <AlertIncident alert={alert} incidents={state.incidents} session={session} onSelect={onSelect} />
       {evidence.length > 0 && (
         <>
           <h3>Evidence</h3>
@@ -132,33 +135,9 @@ export function AlertDetails({ id, building, people, session, onSelect }: Props)
           </dl>
         </>
       )}
-      <h3>History</h3>
-      <ol className="history">
-        {alert.history.map((entry) => (
-          <li key={entry.seq}>
-            <time dateTime={entry.at}>{showTime(entry.at)}</time>
-            <span>{tell(entry, people, session)}</span>
-            {typeof entry.detail.note === 'string' && <q>{entry.detail.note}</q>}
-          </li>
-        ))}
-      </ol>
+      <History entries={alert.history} people={people} session={session} />
     </>
   )
-}
-
-function tell(entry: AuditEntry, people: State['people'], session: Session): string {
-  if (entry.action === 'alert.received') return 'Alert received'
-  const person = people.find((other) => other.id === entry.actor)
-  const who = entry.actor === session.user.id ? 'You' : (person?.name ?? 'The system')
-  const { to, assignee } = entry.detail
-  const parts: string[] = []
-  if (typeof to === 'string') parts.push(`set it to ${STATUS_NAMES[to as Status].toLowerCase()}`)
-  if (assignee === null) parts.push('removed the owner')
-  if (typeof assignee === 'string') {
-    const name = people.find((other) => other.id === assignee)?.name ?? 'someone'
-    parts.push(assignee === entry.actor ? 'took it' : `gave it to ${name}`)
-  }
-  return `${who} ${parts.join(' and ') || 'added a note'}`
 }
 
 function Handle({ alert, people, session }: { alert: AlertDetail; people: State['people']; session: Session }) {

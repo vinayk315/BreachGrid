@@ -26,7 +26,8 @@ class Settings(BaseSettings):
     data_dir: Path = Path("data")
     host: str = "127.0.0.1"
     port: int = Field(default=8400, ge=1, le=65535)
-    allowed_hosts: list[str] = ["127.0.0.1", "localhost"]
+    # The last name lets a container on this computer, such as Wazuh, send alerts.
+    allowed_hosts: list[str] = ["127.0.0.1", "localhost", "host.docker.internal"]
     behind_tls: bool = False
     trusted_proxy: str = ""
     metrics_port: int = Field(default=0, ge=0, le=65535)  # 0 turns metrics off

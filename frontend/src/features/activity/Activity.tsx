@@ -16,6 +16,15 @@ const ACTIONS: Record<string, string> = {
   'asset.changed': 'Device edited',
   'source.created': 'Alert source added',
   'source.disabled': 'Alert source disabled',
+  'alert.placed': 'Alert matched to a device',
+  'asset.added': 'Device added',
+  'asset.removed': 'Device removed',
+  'asset.imported': 'Devices imported',
+  'space.added': 'Building extended',
+  'space.changed': 'Building edited',
+  'space.removed': 'Part of building removed',
+  'incident.opened': 'Incident opened',
+  'incident.changed': 'Incident updated',
   'demo.started': 'Simulation started',
 }
 

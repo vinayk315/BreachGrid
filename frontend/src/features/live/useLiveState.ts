@@ -1,8 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { API, api, unwrap, type Alert, type Asset, type State } from '../../shared/api/client'
+import { API, api, unwrap, type Alert, type Asset, type Incident, type State } from '../../shared/api/client'
 import { sessionKey } from '../session/session'
-import { applyAlert, applyAsset, stateKey } from './state'
+import { applyAlert, applyAsset, applyIncident, stateKey } from './state'
 
 /** The server sends something every 5 seconds. Silence for this long means the data may be out of date. */
 const SILENCE = 9_000
@@ -64,6 +64,11 @@ export function useLiveState() {
         const { id } = JSON.parse(event.data) as Alert
         void queries.invalidateQueries({ queryKey: ['alert', id] })
         void queries.invalidateQueries({ queryKey: ['closed'] })
+        void queries.invalidateQueries({ queryKey: ['incident'] })
+      })
+      source.addEventListener('incident.changed', (event) => {
+        update<Incident>(event, applyIncident)
+        void queries.invalidateQueries({ queryKey: ['incident'] })
       })
       source.addEventListener('asset.changed', (event) => update<Asset>(event, applyAsset))
       source.addEventListener('reset', () => void reload())

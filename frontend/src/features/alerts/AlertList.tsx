@@ -1,19 +1,20 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { api, unwrap, type Alert } from '../../shared/api/client'
+import { api, unwrap, type Alert, type Incident } from '../../shared/api/client'
 import { SeverityLabel } from '../../shared/ui/labels'
 import { showTime, STATUS_NAMES } from '../../shared/ui/names'
 import { byUrgency, roomOf, type Building, type Selection } from '../building/model'
 
 interface Props {
   alerts: Alert[]
+  incidents: Incident[]
   building: Building
   selection: Selection
   onSelect: (selection: Selection) => void
 }
 
-export function AlertList({ alerts, building, selection, onSelect }: Props) {
-  const [view, setView] = useState<'active' | 'closed'>('active')
+export function AlertList({ alerts, incidents, building, selection, onSelect }: Props) {
+  const [view, setView] = useState<'active' | 'incidents' | 'closed'>('active')
   const closed = useQuery({
     queryKey: ['closed'],
     enabled: view === 'closed',
@@ -21,7 +22,12 @@ export function AlertList({ alerts, building, selection, onSelect }: Props) {
       unwrap(await api.GET('/alerts', { params: { query: { status: ['resolved', 'false_positive'], limit: 100 } } }))
         .items,
   })
-  const shown = view === 'active' ? [...alerts].sort(byUrgency) : (closed.data ?? [])
+  const closedIncidents = useQuery({
+    queryKey: ['incident', 'closed'],
+    enabled: view === 'incidents',
+    queryFn: async () => unwrap(await api.GET('/incidents', { params: { query: { status: 'closed' } } })),
+  })
+  const shown = { active: [...alerts].sort(byUrgency), incidents: [], closed: closed.data ?? [] }[view]
 
   return (
     <section className="alerts" aria-labelledby="alerts-title">
@@ -30,11 +36,17 @@ export function AlertList({ alerts, building, selection, onSelect }: Props) {
         <button type="button" aria-pressed={view === 'active'} onClick={() => setView('active')}>
           Active {alerts.length}
         </button>
+        <button type="button" aria-pressed={view === 'incidents'} onClick={() => setView('incidents')}>
+          Incidents {incidents.length}
+        </button>
         <button type="button" aria-pressed={view === 'closed'} onClick={() => setView('closed')}>
           Closed
         </button>
       </div>
-      {shown.length === 0 && !(view === 'closed' && closed.isPending) && (
+      {view === 'incidents' && (
+        <Incidents open={incidents} closed={closedIncidents.data ?? []} selection={selection} onSelect={onSelect} />
+      )}
+      {view !== 'incidents' && shown.length === 0 && !(view === 'closed' && closed.isPending) && (
         <p className="muted">
           {closed.error && view === 'closed'
             ? 'Closed alerts could not be loaded.'
@@ -68,5 +80,30 @@ export function AlertList({ alerts, building, selection, onSelect }: Props) {
         })}
       </ul>
     </section>
+  )
+}
+
+function Incidents(props: { open: Incident[]; closed: Incident[] } & Pick<Props, 'selection' | 'onSelect'>) {
+  const { open, closed, selection, onSelect } = props
+  if (open.length + closed.length === 0)
+    return <p className="muted">No incidents yet. Open an alert and add it to one, to handle related alerts together.</p>
+  return (
+    <ul>
+      {[...open, ...closed].map((incident) => (
+        <li key={incident.id}>
+          <button
+            type="button"
+            aria-current={selection?.type === 'incident' && selection.id === incident.id}
+            onClick={() => onSelect({ type: 'incident', id: incident.id })}
+          >
+            <span className="title">{incident.title}</span>
+            <span className="muted">
+              {incident.status === 'open' ? 'Open' : 'Closed'},{' '}
+              {incident.alert_ids.length === 1 ? '1 alert' : `${incident.alert_ids.length} alerts`}
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
   )
 }

@@ -79,8 +79,10 @@ type = "layers"
 layers = [
     "sentinel.cli",
     "sentinel.main",
+    "sentinel.editor",
     "sentinel.demo",
     "sentinel.live",
+    "sentinel.incidents",
     "sentinel.alerts",
     "sentinel.twin",
     "sentinel.identity",
@@ -91,7 +93,7 @@ layers = [
 [[tool.importlinter.contracts]]
 name = "Business rules do not depend on the web framework or the database"
 type = "forbidden"
-source_modules = ["sentinel.identity.rules", "sentinel.audit.rules", "sentinel.twin.rules", "sentinel.alerts.rules"]
+source_modules = ["sentinel.identity.rules", "sentinel.audit.rules", "sentinel.twin.rules", "sentinel.alerts.rules", "sentinel.twin.importing"]
 forbidden_modules = ["fastapi", "starlette", "sqlalchemy"]
 
 [[tool.importlinter.contracts]]
@@ -117,3 +119,9 @@ name = "Only the alerts module touches alert tables"
 type = "protected"
 protected_modules = ["sentinel.alerts.tables"]
 allowed_importers = ["sentinel.alerts"]
+
+[[tool.importlinter.contracts]]
+name = "Only the incidents module touches incident tables"
+type = "protected"
+protected_modules = ["sentinel.incidents.tables"]
+allowed_importers = ["sentinel.incidents"]

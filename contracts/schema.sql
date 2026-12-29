@@ -108,6 +108,24 @@ CREATE TABLE deliveries (
   PRIMARY KEY (source_id, external_id)
 ) WITHOUT ROWID;
 
+-- incidents ------------------------------------------------------------------
+-- A group of alerts handled as one case. An alert belongs to one incident at most.
+CREATE TABLE incidents (
+  id         TEXT PRIMARY KEY,
+  title      TEXT NOT NULL CHECK (length(title) BETWEEN 1 AND 120),
+  status     TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','closed')),
+  owner_id   TEXT REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL,
+  closed_at  TEXT,
+  version    INTEGER NOT NULL DEFAULT 1,
+  CHECK ((status = 'closed') = (closed_at IS NOT NULL))
+);
+CREATE TABLE incident_alerts (
+  alert_id    TEXT PRIMARY KEY REFERENCES alerts(id) ON DELETE CASCADE,
+  incident_id TEXT NOT NULL REFERENCES incidents(id) ON DELETE CASCADE
+) WITHOUT ROWID;
+CREATE INDEX incident_alerts_incident ON incident_alerts(incident_id);
+
 -- audit ----------------------------------------------------------------------
 -- Append only (R9). Each hash covers the entry and the hash before it, so edits are detectable.
 CREATE TABLE audit_log (

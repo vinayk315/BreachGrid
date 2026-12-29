@@ -49,12 +49,51 @@ export interface paths {
         };
         /**
          * Live changes as server-sent events
-         * @description Event names are `alert.changed` (data is an Alert), `asset.changed` (data is an Asset), `heartbeat` every
+         * @description Event names are `alert.changed` (data is an Alert), `asset.changed` (data is an Asset),
+         *     `incident.changed` (data is an Incident), `heartbeat` every
          *     5 seconds, and `reset`, which means the client must load `/state` again. The SSE `id` is the cursor.
          */
         get: operations["streamChanges"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a device (admin) */
+        post: operations["addAsset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add or update many devices from CSV text (admin)
+         * @description Columns are hostname, kind, ip, criticality, owner, floor and room. Only the first two are required. Devices are
+         *     matched by hostname. Nothing is saved when any line has a problem, or when `apply` is false.
+         */
+        post: operations["importAssets"];
         delete?: never;
         options?: never;
         head?: never;
@@ -73,11 +112,96 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /** Remove a device (admin). Its alerts are kept as unplaced */
+        delete: operations["deleteAsset"];
         options?: never;
         head?: never;
         /** Move or edit a device (admin) */
         patch: operations["updateAsset"];
+        trace?: never;
+    };
+    "/spaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a building, floor or room (admin) */
+        post: operations["addSpace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/spaces/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a space and everything inside it (admin)
+         * @description Devices are kept without a room. Removing the sample office also removes its devices.
+         */
+        delete: operations["deleteSpace"];
+        options?: never;
+        head?: never;
+        /** Rename, move or resize (admin) */
+        patch: operations["updateSpace"];
+        trace?: never;
+    };
+    "/incidents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The 100 most recent incidents */
+        get: operations["listIncidents"];
+        put?: never;
+        /**
+         * Open an incident from one or more alerts (analyst, admin)
+         * @description 409 means one of the alerts already belongs to an incident.
+         */
+        post: operations["openIncident"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/incidents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** One incident with its alerts and timeline */
+        get: operations["getIncident"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change an incident (analyst, admin)
+         * @description 409 means an out-of-date `version`, an alert that belongs to another incident, or closing while alerts are active.
+         */
+        patch: operations["updateIncident"];
         trace?: never;
     };
     "/alerts": {
@@ -290,6 +414,8 @@ export interface components {
             assets: components["schemas"]["Asset"][];
             /** @description Active alerts only */
             alerts: components["schemas"]["Alert"][];
+            /** @description Open incidents only */
+            incidents: components["schemas"]["Incident"][];
             /** @description Names for assignees and history */
             people: components["schemas"]["User"][];
         };
@@ -303,6 +429,84 @@ export interface components {
             detail: {
                 [key: string]: unknown;
             };
+        };
+        /** @enum {string} */
+        AssetKind: "workstation" | "server" | "network" | "printer" | "camera" | "iot";
+        NewAsset: {
+            hostname: string;
+            ip?: string | null;
+            kind: components["schemas"]["AssetKind"];
+            /** @default 2 */
+            criticality: number;
+            owner?: string | null;
+            /** Format: uuid */
+            room_id?: string | null;
+        };
+        AssetImport: {
+            csv: string;
+            /** @description False only checks the file */
+            apply: boolean;
+        };
+        ImportResult: {
+            added: number;
+            updated: number;
+            applied: boolean;
+            problems: {
+                line: number;
+                problem: string;
+            }[];
+        };
+        NewSpace: {
+            /** @enum {string} */
+            kind: "building" | "floor" | "room";
+            /**
+             * Format: uuid
+             * @description Required for a floor and a room
+             */
+            parent_id?: string | null;
+            name: string;
+            /** @description Used for rooms. Floors stack by themselves */
+            position?: components["schemas"]["Vector"];
+            size: components["schemas"]["Vector"];
+        };
+        SpaceChange: {
+            name?: string;
+            position?: components["schemas"]["Vector"];
+            size?: components["schemas"]["Vector"];
+        };
+        /** @enum {string} */
+        IncidentStatus: "open" | "closed";
+        Incident: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            status: components["schemas"]["IncidentStatus"];
+            /** Format: uuid */
+            owner_id: string | null;
+            alert_ids: string[];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            closed_at: string | null;
+            version: number;
+        };
+        IncidentDetail: components["schemas"]["Incident"] & {
+            alerts: components["schemas"]["Alert"][];
+            history: components["schemas"]["AuditEntry"][];
+        };
+        NewIncident: {
+            title: string;
+            alert_ids: string[];
+        };
+        IncidentChange: {
+            version: number;
+            title?: string;
+            /** Format: uuid */
+            owner_id?: string | null;
+            status?: components["schemas"]["IncidentStatus"];
+            note?: string;
+            add_alerts?: string[];
+            remove_alerts?: string[];
         };
     };
     responses: {
@@ -462,6 +666,93 @@ export interface operations {
             401: components["responses"]["Problem"];
         };
     };
+    addAsset: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Value from the session response */
+                "X-CSRF-Token": components["parameters"]["Csrf"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewAsset"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Asset"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+        };
+    };
+    importAssets: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Value from the session response */
+                "X-CSRF-Token": components["parameters"]["Csrf"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetImport"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+        };
+    };
+    deleteAsset: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Value from the session response */
+                "X-CSRF-Token": components["parameters"]["Csrf"];
+            };
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
     updateAsset: {
         parameters: {
             query?: never;
@@ -493,6 +784,210 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Asset"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+        };
+    };
+    addSpace: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Value from the session response */
+                "X-CSRF-Token": components["parameters"]["Csrf"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewSpace"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Space"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+        };
+    };
+    deleteSpace: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Value from the session response */
+                "X-CSRF-Token": components["parameters"]["Csrf"];
+            };
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    updateSpace: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Value from the session response */
+                "X-CSRF-Token": components["parameters"]["Csrf"];
+            };
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpaceChange"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Space"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+        };
+    };
+    listIncidents: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["IncidentStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Incidents */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Incident"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+        };
+    };
+    openIncident: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Value from the session response */
+                "X-CSRF-Token": components["parameters"]["Csrf"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewIncident"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Incident"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+        };
+    };
+    getIncident: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidentDetail"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    updateIncident: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Value from the session response */
+                "X-CSRF-Token": components["parameters"]["Csrf"];
+            };
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IncidentChange"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Incident"];
                 };
             };
             401: components["responses"]["Problem"];

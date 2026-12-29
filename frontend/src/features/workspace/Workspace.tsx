@@ -9,9 +9,14 @@ import { BuildingView } from '../building/BuildingView'
 import { AssetDetails, RoomDetails } from '../building/Details'
 import { describeBuilding, roomOf, selectedRoom, type Building, type Selection } from '../building/model'
 import { RoomTable } from '../building/RoomTable'
+import { BuildingEditor } from '../editor/BuildingEditor'
+import { StartBuilding } from '../editor/StartBuilding'
+import { IncidentDetails } from '../incidents/IncidentDetails'
 import { useLiveState } from '../live/useLiveState'
 import { useSignOut } from '../session/session'
 
+/** The simulation runs only in the sample office, never in a real building. */
+const SAMPLE_BUILDING = '019b0000-0000-7000-8000-0000000000de'
 const ROLES = { viewer: 'Viewer', analyst: 'Analyst', admin: 'Administrator' } as const
 
 export function Workspace({ session }: { session: Session }) {
@@ -33,7 +38,7 @@ export function Workspace({ session }: { session: Session }) {
         <span className="person">
           {session.user.name}, {ROLES[session.user.role]}
         </span>
-        {building && admin && (
+        {building && admin && building.id === SAMPLE_BUILDING && (
           <button type="button" aria-disabled={simulation.isPending} onClick={() => simulation.mutate()}>
             Run simulation
           </button>
@@ -66,7 +71,7 @@ export function Workspace({ session }: { session: Session }) {
       ) : (
         <main className="message">
           {state ? (
-            <Empty admin={admin} pending={simulation.isPending} onStart={() => simulation.mutate()} />
+            <Empty session={session} pending={simulation.isPending} onStart={() => simulation.mutate()} />
           ) : error ? (
             <>
               <h2>The building could not be loaded</h2>
@@ -93,11 +98,11 @@ function Summary({ building }: { building: Building }) {
   )
 }
 
-function Empty({ admin, pending, onStart }: { admin: boolean; pending: boolean; onStart: () => void }) {
+function Empty({ session, pending, onStart }: { session: Session; pending: boolean; onStart: () => void }) {
   return (
     <>
       <h2>There is no building yet</h2>
-      {admin ? (
+      {session.user.role === 'admin' ? (
         <>
           <p className="muted">
             Load a sample office with 8 rooms and 10 devices, then watch a simulated break-in move through it. It takes
@@ -106,6 +111,7 @@ function Empty({ admin, pending, onStart }: { admin: boolean; pending: boolean; 
           <button type="button" className="primary" aria-disabled={pending} onClick={onStart}>
             Load the sample office
           </button>
+          <StartBuilding session={session} />
         </>
       ) : (
         <p className="muted">Ask an administrator to set one up.</p>
@@ -114,7 +120,7 @@ function Empty({ admin, pending, onStart }: { admin: boolean; pending: boolean; 
   )
 }
 
-type View = '3d' | 'table' | 'activity'
+type View = '3d' | 'table' | 'edit' | 'activity'
 
 function Floors(props: { state: State; building: Building; session: Session; stale: boolean }) {
   const { state, building, session, stale } = props
@@ -124,7 +130,7 @@ function Floors(props: { state: State; building: Building; session: Session; sta
     ['3d', '3D view'],
     ['table', 'Table'],
   ]
-  if (session.user.role === 'admin') views.push(['activity', 'Activity'])
+  if (session.user.role === 'admin') views.push(['edit', 'Edit'], ['activity', 'Activity'])
 
   const shared = {
     building,
@@ -138,7 +144,7 @@ function Floors(props: { state: State; building: Building; session: Session; sta
   return (
     <main className="floor" data-details={details !== null}>
       <Announcer alerts={state.alerts} building={building} />
-      <AlertList alerts={state.alerts} building={building} selection={selection} onSelect={setSelection} />
+      <AlertList alerts={state.alerts} incidents={state.incidents} building={building} selection={selection} onSelect={setSelection} />
       <section className="building" aria-label="Building">
         <div className="switch" role="group" aria-label="View">
           {views.map(([name, label]) => (
@@ -149,6 +155,7 @@ function Floors(props: { state: State; building: Building; session: Session; sta
         </div>
         {view === '3d' && <BuildingView {...shared} />}
         {view === 'table' && <RoomTable {...shared} />}
+        {view === 'edit' && <BuildingEditor state={state} building={building} session={session} />}
         {view === 'activity' && <Activity session={session} people={state.people} />}
       </section>
       {details && (
@@ -176,7 +183,18 @@ function describeSelection(
         key={selection.id}
         id={selection.id}
         building={building}
-        people={state.people}
+        state={state}
+        session={session}
+        onSelect={onSelect}
+      />
+    )
+  if (selection?.type === 'incident')
+    return (
+      <IncidentDetails
+        key={selection.id}
+        id={selection.id}
+        building={building}
+        state={state}
         session={session}
         onSelect={onSelect}
       />

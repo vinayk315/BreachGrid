@@ -1,7 +1,6 @@
 """Builds the application from its modules."""
 
 import asyncio
-import json
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
@@ -15,18 +14,20 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.staticfiles import StaticFiles
 
 from sentinel.alerts import routes as alert_routes
-from sentinel.alerts.schemas import AuditEntryOut
 from sentinel.alerts.service import Alerts
 from sentinel.audit import service as audit
+from sentinel.audit.schemas import AuditEntryOut
 from sentinel.demo import Demo
 from sentinel.demo import router as demo_router
+from sentinel.editor import router as editor_router
 from sentinel.identity import routes as identity_routes
 from sentinel.identity.access import public, requires
 from sentinel.identity.rules import Permission
 from sentinel.identity.service import Identity
+from sentinel.incidents import routes as incident_routes
+from sentinel.incidents.service import Incidents
 from sentinel.live import routes as live_routes
 from sentinel.platform import problems
-from sentinel.platform.clock import from_text
 from sentinel.platform.database import Database
 from sentinel.platform.events import EventBus
 from sentinel.platform.limits import AttemptLimiter
@@ -74,13 +75,15 @@ def create_app(settings: Settings, identity: Identity | None = None) -> FastAPI:
     app.state.bus = bus
     app.state.alerts = alerts
     app.state.twin = Twin(database, bus)
+    app.state.incidents = Incidents(database, bus)
     app.state.demo = demo
     app.state.metrics = metrics
     app.state.intake_limit = AttemptLimiter(limit=3000, window=10)  # per source: three times the Q3 burst
     problems.install(app)
-    for module in (identity_routes, live_routes, twin_routes, alert_routes):
+    for module in (identity_routes, live_routes, twin_routes, alert_routes, incident_routes):
         app.include_router(module.router)
     app.include_router(demo_router)
+    app.include_router(editor_router)
 
     @app.get("/api/v1/audit", dependencies=[Depends(requires(Permission.READ_AUDIT))])
     def list_audit(
@@ -88,17 +91,7 @@ def create_app(settings: Settings, identity: Identity | None = None) -> FastAPI:
     ) -> list[AuditEntryOut]:
         with database.read() as connection:
             entries = audit.recent(connection, limit, before)
-        return [
-            AuditEntryOut(
-                seq=entry.seq,
-                at=from_text(entry.at),
-                actor=entry.actor,
-                action=entry.action,
-                subject=entry.subject,
-                detail=json.loads(entry.detail),
-            )
-            for entry in entries
-        ]
+        return [AuditEntryOut.of(entry) for entry in entries]
 
     @app.get("/health/live", dependencies=[Depends(public)])
     def live() -> dict[str, str]:
