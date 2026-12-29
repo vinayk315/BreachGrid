@@ -15,6 +15,9 @@ from starlette.staticfiles import StaticFiles
 
 from sentinel.alerts import routes as alert_routes
 from sentinel.alerts.service import Alerts
+from sentinel.assistant import routes as assistant_routes
+from sentinel.assistant.providers import provider_from
+from sentinel.assistant.service import Assistant
 from sentinel.audit import service as audit
 from sentinel.audit.schemas import AuditEntryOut
 from sentinel.demo import Demo
@@ -76,11 +79,19 @@ def create_app(settings: Settings, identity: Identity | None = None) -> FastAPI:
     app.state.alerts = alerts
     app.state.twin = Twin(database, bus)
     app.state.incidents = Incidents(database, bus)
+    app.state.assistant = Assistant(database, alerts, provider_from(settings))
     app.state.demo = demo
     app.state.metrics = metrics
     app.state.intake_limit = AttemptLimiter(limit=3000, window=10)  # per source: three times the Q3 burst
     problems.install(app)
-    for module in (identity_routes, live_routes, twin_routes, alert_routes, incident_routes):
+    for module in (
+        identity_routes,
+        live_routes,
+        twin_routes,
+        alert_routes,
+        incident_routes,
+        assistant_routes,
+    ):
         app.include_router(module.router)
     app.include_router(demo_router)
     app.include_router(editor_router)

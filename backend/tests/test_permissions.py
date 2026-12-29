@@ -26,6 +26,8 @@ EXPECTED = {
     ("POST", "/api/v1/spaces"): {Role.ADMIN},
     ("PATCH", "/api/v1/spaces/{id}"): {Role.ADMIN},
     ("DELETE", "/api/v1/spaces/{id}"): {Role.ADMIN},
+    ("GET", "/api/v1/assistant"): EVERYONE,
+    ("POST", "/api/v1/alerts/{id}/explanation"): {Role.ANALYST, Role.ADMIN},
     ("GET", "/api/v1/incidents"): EVERYONE,
     ("GET", "/api/v1/incidents/{id}"): EVERYONE,
     ("POST", "/api/v1/incidents"): {Role.ANALYST, Role.ADMIN},

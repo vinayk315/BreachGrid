@@ -30,6 +30,7 @@ export function History({ entries, people, session, titles }: Props) {
 function tell(entry: AuditEntry, people: Person[], session: Session): string {
   if (entry.action === 'alert.received') return 'Alert received'
   if (entry.action === 'alert.placed') return 'Matched to a device'
+  if (entry.action === 'assistant.asked') return 'The AI analyst was asked to explain it'
   const nameOf = (id: unknown) =>
     id === session.user.id ? 'you' : (people.find((person) => person.id === id)?.name ?? 'the system')
   const { to, status, title, owner_id: owner, assignee = owner, add_alerts: added, remove_alerts: removed } = entry.detail

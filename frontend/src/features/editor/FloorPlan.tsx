@@ -81,7 +81,7 @@ export function FloorPlan({ floor, rooms, chosen, onChoose, onChange }: Props) {
         return (
           <g key={space.id} data-chosen={chosen === space.id} transform={`translate(${position.x} ${position.z})`}>
             <rect width={size.x} height={size.z} className="area" onPointerDown={(event) => begin(event, space, false)} />
-            <text x={0.3} y={0.8}>
+            <text x={0.3} y={size.z - 0.35}>
               {space.name}
             </text>
             {devices.map(({ asset }) => (

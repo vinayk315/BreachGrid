@@ -13,6 +13,7 @@ import { SeverityLabel } from '../../shared/ui/labels'
 import { History } from '../../shared/ui/History'
 import { showTime, STATUS_NAMES } from '../../shared/ui/names'
 import { roomOf, type Building, type Selection } from '../building/model'
+import { Explanation } from '../assistant/Explanation'
 import { AlertIncident } from '../incidents/AlertIncident'
 import { isActive } from '../live/state'
 
@@ -121,6 +122,7 @@ export function AlertDetails({ id, building, state, session, onSelect }: Props) 
             : `${alert.count} times, ${showTime(alert.first_seen_at)} to ${showTime(alert.last_seen_at)}`}
         </dd>
       </dl>
+      {session.user.role !== 'viewer' && <Explanation alert={alert} session={session} />}
       <AlertIncident alert={alert} incidents={state.incidents} session={session} onSelect={onSelect} />
       {evidence.length > 0 && (
         <>

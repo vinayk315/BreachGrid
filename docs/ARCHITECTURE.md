@@ -118,14 +118,15 @@ a colour.
 ```text
 backend/
   sentinel/
-    identity/ twin/ alerts/ audit/ live/   one folder per module
+    identity/ twin/ alerts/ incidents/ assistant/ audit/ live/   one folder per module
+    editor.py                        building changes and import
     demo.py                          sample office and simulation
     platform/                        settings, database, event bus, logging
     main.py
   migrations/
   tests/
 frontend/src/
-  features/ building/ alerts/ live/ session/ activity/ workspace/
+  features/ building/ alerts/ incidents/ assistant/ editor/ live/ session/ activity/ workspace/
   shared/
 contracts/                           openapi.yaml, schema.sql
 tools/                               checks run in CI

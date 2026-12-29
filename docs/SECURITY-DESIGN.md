@@ -60,7 +60,9 @@ why the daily hash is stored elsewhere.
 |---|:-:|:-:|:-:|
 | See building, devices and alerts | Yes | Yes | Yes |
 | Change alert status, assign, add notes | No | Yes | Yes |
-| Edit or move devices | No | No | Yes |
+| Open and change incidents | No | Yes | Yes |
+| Ask the AI analyst | No | Yes | Yes |
+| Edit the building, and add, move or remove devices | No | No | Yes |
 | Read the audit log | No | No | Yes |
 | Manage users and sources (command line in v0.1) | No | No | Yes |
 
@@ -85,7 +87,9 @@ stateDiagram-v2
 Any other move is rejected. Closing requires a note. Reopening is refused if a newer active alert already
 covers the same problem.
 
-## Rules for the AI analyst (v0.3)
+## Rules for the AI analyst
+
+How each rule is enforced is in [AI-ANALYST.md](AI-ANALYST.md).
 
 1. It can only read, using the permissions of the person asking.
 2. It has no tools and cannot change anything.
