@@ -18,14 +18,14 @@ from sentinel.alerts.schemas import (
     AlertChange,
     AlertDetail,
     AlertPage,
-    AuditEntryOut,
     NewAlert,
 )
 from sentinel.alerts.tables import alerts, deliveries, sources
 from sentinel.audit import service as audit
+from sentinel.audit.schemas import AuditEntryOut
 from sentinel.identity import service as identity
 from sentinel.identity.rules import Permission, allowed
-from sentinel.platform.clock import from_text, new_id, now, to_text
+from sentinel.platform.clock import new_id, now, to_text
 from sentinel.platform.database import Database
 from sentinel.platform.events import EventBus
 from sentinel.platform.problems import Problem
@@ -61,6 +61,31 @@ class AlertFilter:
 def active_alerts(connection: Connection) -> list[Alert]:
     rows = connection.execute(select(*_PUBLIC).where(_IS_ACTIVE).order_by(alerts.c.id))
     return [_alert(row) for row in rows]
+
+
+def get_many(connection: Connection, alert_ids: Collection[str]) -> list[Alert]:
+    query = select(*_PUBLIC).where(alerts.c.id.in_(alert_ids)).order_by(alerts.c.first_seen_at, alerts.c.id)
+    return [_alert(row) for row in connection.execute(query)]
+
+
+def place_unplaced(connection: Connection) -> int:
+    """Match active alerts again, after devices were added. Returns how many found their device."""
+    waiting = select(alerts.c.id, alerts.c.reported_host).where(alerts.c.asset_id.is_(None), _IS_ACTIVE)
+    placed = 0
+    for row in connection.execute(waiting).all():
+        asset_id = twin.find_asset(connection, row.reported_host)
+        if asset_id:
+            change = {"asset_id": asset_id, "version": alerts.c.version + 1}
+            connection.execute(update(alerts).where(alerts.c.id == row.id).values(change))
+            audit.record(connection, "system", "alert.placed", row.id, {"asset": asset_id})
+            placed += 1
+    return placed
+
+
+def require_handler(connection: Connection, user_id: str) -> None:
+    user = identity.find_user(connection, user_id)
+    if user is None or user.disabled or not allowed(user.role, Permission.HANDLE_ALERTS):
+        raise Problem(422, "This person cannot handle alerts.")
 
 
 class Alerts:
@@ -176,7 +201,7 @@ class Alerts:
                 if current in CLOSED and change.status is None:
                     raise Problem(409, "Reopen the alert before assigning it.")
                 if change.assignee_id is not None:
-                    self._require_handler(connection, change.assignee_id)
+                    require_handler(connection, change.assignee_id)
                 values["assignee_id"] = change.assignee_id
                 detail["assignee"] = change.assignee_id
 
@@ -191,21 +216,11 @@ class Alerts:
             row = connection.execute(select(alerts).where(alerts.c.id == alert_id)).one_or_none()
             if row is None:
                 raise Problem(404, "This alert does not exist.")
-            entries = audit.history(connection, alert_id, leave_out=REPEATED)
+            entries = audit.history(connection, [alert_id], leave_out=REPEATED)
         return AlertDetail(
             **_alert(row).model_dump(),
             evidence=json.loads(row.evidence),
-            history=[
-                AuditEntryOut(
-                    seq=entry.seq,
-                    at=from_text(entry.at),
-                    actor=entry.actor,
-                    action=entry.action,
-                    subject=entry.subject,
-                    detail=json.loads(entry.detail),
-                )
-                for entry in entries
-            ],
+            history=[AuditEntryOut.of(entry) for entry in entries],
         )
 
     def search(self, wanted: AlertFilter, limit: int, page: str | None) -> AlertPage:
@@ -298,11 +313,6 @@ class Alerts:
         )
         if connection.execute(newer).first():
             raise Problem(409, "A newer alert already covers this problem.")
-
-    def _require_handler(self, connection: Connection, user_id: str) -> None:
-        user = identity.find_user(connection, user_id)
-        if user is None or user.disabled or not allowed(user.role, Permission.HANDLE_ALERTS):
-            raise Problem(422, "This person cannot handle alerts.")
 
 
 def _hash(key: str) -> str:

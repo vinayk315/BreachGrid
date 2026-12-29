@@ -14,6 +14,7 @@ from sentinel.platform.problems import problem_response
 log = logging.getLogger("sentinel.access")
 
 MAX_BODY = 64 * 1024
+LARGER_BODIES = {"/api/v1/assets/import": 1024 * 1024}
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 SECURITY_HEADERS = {
     "Content-Security-Policy": (
@@ -55,12 +56,13 @@ class RequestGuard:
             await send(message)
 
         received = 0
+        limit = LARGER_BODIES.get(scope["path"], MAX_BODY)
 
         async def limited_receive() -> Message:
             nonlocal received
             message = await receive()
             received += len(message.get("body", b""))
-            if received > MAX_BODY:
+            if received > limit:
                 raise HTTPException(413)
             return message
 
@@ -74,7 +76,7 @@ class RequestGuard:
                 await problem_response(403, "Requests from other sites are not accepted.")(
                     scope, receive, guarded_send
                 )
-            elif length.isdecimal() and int(length) > MAX_BODY:
+            elif length.isdecimal() and int(length) > limit:
                 await problem_response(413)(scope, receive, guarded_send)
             else:
                 await self.app(scope, limited_receive, guarded_send)

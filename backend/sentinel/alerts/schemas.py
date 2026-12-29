@@ -7,6 +7,7 @@ from typing import Annotated, Any
 from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field
 
 from sentinel.alerts.rules import Severity, Status
+from sentinel.audit.schemas import AuditEntryOut
 
 MAX_EVIDENCE = 16_384
 
@@ -65,15 +66,6 @@ class Alert(BaseModel):
     first_seen_at: datetime
     last_seen_at: datetime
     version: int
-
-
-class AuditEntryOut(BaseModel):
-    seq: int
-    at: datetime
-    actor: str
-    action: str
-    subject: str
-    detail: dict[str, Any]
 
 
 class AlertDetail(Alert):

@@ -12,8 +12,10 @@ security:
 tags:
   - {name: session}
   - {name: live}
+  - {name: building}
   - {name: assets}
   - {name: alerts}
+  - {name: incidents}
   - {name: ingest}
   - {name: demo}
   - {name: audit}
@@ -80,13 +82,44 @@ paths:
       operationId: streamChanges
       summary: Live changes as server-sent events
       description: |
-        Event names are `alert.changed` (data is an Alert), `asset.changed` (data is an Asset), `heartbeat` every
+        Event names are `alert.changed` (data is an Alert), `asset.changed` (data is an Asset),
+        `incident.changed` (data is an Incident), `heartbeat` every
         5 seconds, and `reset`, which means the client must load `/state` again. The SSE `id` is the cursor.
       parameters:
         - {name: after, in: query, required: true, description: Cursor from `/state` or the last event, schema: {type: string, maxLength: 64}}
       responses:
         '200': {description: Event stream, content: {text/event-stream: {schema: {type: string}}}}
         '401': {$ref: '#/components/responses/Problem'}
+
+  /assets:
+    post:
+      tags: [assets]
+      operationId: addAsset
+      summary: Add a device (admin)
+      parameters: [{$ref: '#/components/parameters/Csrf'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/NewAsset'}}}}
+      responses:
+        '201': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Asset'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+
+  /assets/import:
+    post:
+      tags: [assets]
+      operationId: importAssets
+      summary: Add or update many devices from CSV text (admin)
+      description: |
+        Columns are hostname, kind, ip, criticality, owner, floor and room. Only the first two are required. Devices are
+        matched by hostname. Nothing is saved when any line has a problem, or when `apply` is false.
+      parameters: [{$ref: '#/components/parameters/Csrf'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/AssetImport'}}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/ImportResult'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
 
   /assets/{id}:
     parameters: [{$ref: '#/components/parameters/Id'}]
@@ -110,6 +143,108 @@ paths:
                 criticality: {type: integer, minimum: 1, maximum: 4}
       responses:
         '200': {description: Updated, content: {application/json: {schema: {$ref: '#/components/schemas/Asset'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [assets]
+      operationId: deleteAsset
+      summary: Remove a device (admin). Its alerts are kept as unplaced
+      parameters: [{$ref: '#/components/parameters/Csrf'}]
+      responses:
+        '204': {description: Removed}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+
+  /spaces:
+    post:
+      tags: [building]
+      operationId: addSpace
+      summary: Add a building, floor or room (admin)
+      parameters: [{$ref: '#/components/parameters/Csrf'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/NewSpace'}}}}
+      responses:
+        '201': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Space'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+
+  /spaces/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    patch:
+      tags: [building]
+      operationId: updateSpace
+      summary: Rename, move or resize (admin)
+      parameters: [{$ref: '#/components/parameters/Csrf'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SpaceChange'}}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Space'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [building]
+      operationId: deleteSpace
+      summary: Remove a space and everything inside it (admin)
+      description: Devices are kept without a room. Removing the sample office also removes its devices.
+      parameters: [{$ref: '#/components/parameters/Csrf'}]
+      responses:
+        '204': {description: Removed}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+
+  /incidents:
+    get:
+      tags: [incidents]
+      operationId: listIncidents
+      summary: The 100 most recent incidents
+      parameters:
+        - {name: status, in: query, schema: {$ref: '#/components/schemas/IncidentStatus'}}
+      responses:
+        '200': {description: Incidents, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Incident'}}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [incidents]
+      operationId: openIncident
+      summary: Open an incident from one or more alerts (analyst, admin)
+      description: 409 means one of the alerts already belongs to an incident.
+      parameters: [{$ref: '#/components/parameters/Csrf'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/NewIncident'}}}}
+      responses:
+        '201': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Incident'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+
+  /incidents/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      tags: [incidents]
+      operationId: getIncident
+      summary: One incident with its alerts and timeline
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/IncidentDetail'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+    patch:
+      tags: [incidents]
+      operationId: updateIncident
+      summary: Change an incident (analyst, admin)
+      description: |
+        409 means an out-of-date `version`, an alert that belongs to another incident, or closing while alerts are active.
+      parameters: [{$ref: '#/components/parameters/Csrf'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/IncidentChange'}}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Incident'}}}}
         '401': {$ref: '#/components/responses/Problem'}
         '403': {$ref: '#/components/responses/Problem'}
         '404': {$ref: '#/components/responses/Problem'}
@@ -340,12 +475,13 @@ components:
         evidence: {type: object, additionalProperties: true, description: Up to 16 KB of JSON}
     State:
       type: object
-      required: [cursor, spaces, assets, alerts, people]
+      required: [cursor, spaces, assets, alerts, incidents, people]
       properties:
         cursor: {type: string}
         spaces: {type: array, items: {$ref: '#/components/schemas/Space'}}
         assets: {type: array, items: {$ref: '#/components/schemas/Asset'}}
         alerts: {type: array, description: Active alerts only, items: {$ref: '#/components/schemas/Alert'}}
+        incidents: {type: array, description: Open incidents only, items: {$ref: '#/components/schemas/Incident'}}
         people: {type: array, description: Names for assignees and history, items: {$ref: '#/components/schemas/User'}}
     AuditEntry:
       type: object
@@ -357,3 +493,92 @@ components:
         action: {type: string}
         subject: {type: string}
         detail: {type: object, additionalProperties: true}
+    AssetKind: {type: string, enum: [workstation, server, network, printer, camera, iot]}
+    NewAsset:
+      type: object
+      additionalProperties: false
+      required: [hostname, kind]
+      properties:
+        hostname: {type: string, minLength: 1, maxLength: 253}
+        ip: {type: [string, 'null']}
+        kind: {$ref: '#/components/schemas/AssetKind'}
+        criticality: {type: integer, minimum: 1, maximum: 4, default: 2}
+        owner: {type: [string, 'null'], maxLength: 80}
+        room_id: {type: [string, 'null'], format: uuid}
+    AssetImport:
+      type: object
+      additionalProperties: false
+      required: [csv, apply]
+      properties:
+        csv: {type: string, maxLength: 900000}
+        apply: {type: boolean, description: False only checks the file}
+    ImportResult:
+      type: object
+      required: [added, updated, problems, applied]
+      properties:
+        added: {type: integer}
+        updated: {type: integer}
+        applied: {type: boolean}
+        problems:
+          type: array
+          items:
+            type: object
+            required: [line, problem]
+            properties: {line: {type: integer}, problem: {type: string}}
+    NewSpace:
+      type: object
+      additionalProperties: false
+      required: [kind, name, size]
+      properties:
+        kind: {type: string, enum: [building, floor, room]}
+        parent_id: {type: [string, 'null'], format: uuid, description: Required for a floor and a room}
+        name: {type: string, minLength: 1, maxLength: 80}
+        position: {$ref: '#/components/schemas/Vector', description: Used for rooms. Floors stack by themselves}
+        size: {$ref: '#/components/schemas/Vector'}
+    SpaceChange:
+      type: object
+      additionalProperties: false
+      properties:
+        name: {type: string, minLength: 1, maxLength: 80}
+        position: {$ref: '#/components/schemas/Vector'}
+        size: {$ref: '#/components/schemas/Vector'}
+    IncidentStatus: {type: string, enum: [open, closed]}
+    Incident:
+      type: object
+      required: [id, title, status, owner_id, alert_ids, created_at, closed_at, version]
+      properties:
+        id: {type: string, format: uuid}
+        title: {type: string}
+        status: {$ref: '#/components/schemas/IncidentStatus'}
+        owner_id: {type: [string, 'null'], format: uuid}
+        alert_ids: {type: array, items: {type: string, format: uuid}}
+        created_at: {type: string, format: date-time}
+        closed_at: {type: [string, 'null'], format: date-time}
+        version: {type: integer}
+    IncidentDetail:
+      allOf:
+        - {$ref: '#/components/schemas/Incident'}
+        - type: object
+          required: [alerts, history]
+          properties:
+            alerts: {type: array, items: {$ref: '#/components/schemas/Alert'}}
+            history: {type: array, items: {$ref: '#/components/schemas/AuditEntry'}}
+    NewIncident:
+      type: object
+      additionalProperties: false
+      required: [title, alert_ids]
+      properties:
+        title: {type: string, minLength: 1, maxLength: 120}
+        alert_ids: {type: array, minItems: 1, maxItems: 100, items: {type: string, format: uuid}}
+    IncidentChange:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: {type: integer, minimum: 1}
+        title: {type: string, minLength: 1, maxLength: 120}
+        owner_id: {type: [string, 'null'], format: uuid}
+        status: {$ref: '#/components/schemas/IncidentStatus'}
+        note: {type: string, maxLength: 2000}
+        add_alerts: {type: array, maxItems: 100, items: {type: string, format: uuid}}
+        remove_alerts: {type: array, maxItems: 100, items: {type: string, format: uuid}}

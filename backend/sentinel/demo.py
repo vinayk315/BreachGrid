@@ -174,6 +174,13 @@ class Demo:
         if self._player:
             self._player.join(timeout=5)
 
+    def end(self) -> None:
+        """Stop a running simulation and close what it left behind."""
+        with self._lock:
+            self.stop()
+            self._stop.clear()
+            self._alerts.close_all_from(self._source(), "Closed because the sample office was removed.")
+
     def _load_office(self, actor: str) -> None:
         with self._bus.after_commit() as events, self._database.write() as connection:
             buildings = [space.id for space in twin.list_spaces(connection) if space.parent_id is None]

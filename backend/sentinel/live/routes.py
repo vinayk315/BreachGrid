@@ -15,6 +15,7 @@ from sentinel.identity import service as identity
 from sentinel.identity.access import requires
 from sentinel.identity.rules import Permission, Role
 from sentinel.identity.service import Identity, Session
+from sentinel.incidents.service import Incident, open_incidents
 from sentinel.platform.database import Database
 from sentinel.platform.events import EventBus
 from sentinel.twin import service as twin
@@ -36,6 +37,7 @@ class State(BaseModel):
     spaces: list[Space]
     assets: list[Asset]
     alerts: list[Alert]
+    incidents: list[Incident]
     people: list[Person]
 
 
@@ -51,6 +53,7 @@ def get_state(request: Request) -> State:
             spaces=twin.list_spaces(connection),
             assets=twin.list_assets(connection),
             alerts=active_alerts(connection),
+            incidents=open_incidents(connection),
             people=[
                 Person(id=user.id, name=user.name, role=user.role) for user in identity.people(connection)
             ],

@@ -1,7 +1,7 @@
 """Append-only record of who changed what."""
 
 import json
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 
 from sqlalchemy import Connection, insert, select
 
@@ -38,9 +38,11 @@ def recent(connection: Connection, limit: int, before: int | None = None) -> lis
     return [Entry(**row._mapping) for row in connection.execute(query)]
 
 
-def history(connection: Connection, subject: str, leave_out: str, limit: int = 100) -> list[Entry]:
-    """What happened to one thing, newest first, without the given noisy action."""
-    query = select(audit_log).where(audit_log.c.subject == subject, audit_log.c.action != leave_out)
+def history(
+    connection: Connection, subjects: Collection[str], leave_out: str, limit: int = 100
+) -> list[Entry]:
+    """What happened to these things, newest first, without the given noisy action."""
+    query = select(audit_log).where(audit_log.c.subject.in_(subjects), audit_log.c.action != leave_out)
     return [
         Entry(**row._mapping)
         for row in connection.execute(query.order_by(audit_log.c.seq.desc()).limit(limit))
