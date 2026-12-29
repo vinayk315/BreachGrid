@@ -2,14 +2,14 @@
 
 **See where in the building a security alert is happening.**
 
-![Design concept: the server room glows red and the alert detail sits beside it](docs/images/concept.svg)
+![A simulated break-in: rooms light up as alerts arrive, and opening one flies to the room](docs/images/simulation.gif)
 
 A security alert usually names a hostname or an IP address. Someone then has to work out where that machine is.
 SENTINEL-X places every device in a 3D model of the building, so when an alert arrives, **the room lights up**.
 
 > [!NOTE]
-> **Status: the foundation (M0) works. The building does not exist yet.** You can sign in and see recent activity.
-> The image above is a design concept. Progress is tracked by the milestones below.
+> **Status: version 0.1 works with simulated alerts.** The recording shows the running product playing its built-in
+> simulation. Real alerts from Wazuh come with the next milestone.
 
 ## The first version
 
@@ -24,14 +24,12 @@ Version 0.1 does one job properly:
 | Milestone | Delivers | State |
 |---|---|---|
 | M0 Foundation | Sign-in, roles, audit log, automatic checks | Done |
-| M1 Core loop, v0.1 | The five steps above, with a sample office and demo mode | Next |
-| M2 Real alerts, v0.2 | Wazuh connector, incidents, device import | Planned |
+| M1 Core loop, v0.1 | The five steps above, with a sample office and demo mode | Done |
+| M2 Real alerts, v0.2 | Wazuh connector, incidents, device import | Next |
 | M3 AI analyst, v0.3 | Plain-language explanations that cite their evidence | Planned |
 | M4 Production, v1.0 | PostgreSQL, single sign-on, building editor, independent review | Planned |
 
 ## Run it
-
-![The sign-in screen, with a line drawing of a two-floor building](docs/images/sign-in.png)
 
 You need [Python](https://www.python.org/downloads/) 3.12 or newer and [Node.js](https://nodejs.org/) 22 or newer.
 
@@ -47,7 +45,26 @@ uv run sentinel setup
 uv run sentinel serve
 ```
 
-Then open http://localhost:8400.
+Then open http://localhost:8400, sign in and choose **Load the sample office**. A simulated break-in moves through
+the building for about 35 seconds. Nothing on your network is touched.
+
+![An open alert, with the affected server highlighted in its room](docs/images/alert.png)
+
+### Things to try
+
+1. Open the critical alert. The view flies to the server room.
+2. Choose **Take this alert**. A room pulses while a serious alert in it has no owner, and stops once all are taken.
+3. Choose **Resolve** and explain what you did. When the last alert closes, the room turns dark again.
+4. Open a second browser window beside the first, and watch both change together.
+5. Switch to **Table**. Everything works there too, with the keyboard alone.
+
+### Send your own alert
+
+In `backend`, run `uv run sentinel add-source --name "My script"` to get a key. Then:
+
+```
+curl http://localhost:8400/api/v1/ingest/alerts -H "Authorization: Bearer YOUR_KEY" -H "Content-Type: application/json" -d "{\"external_id\":\"1\",\"host\":\"ws-eng-01\",\"rule\":\"test\",\"title\":\"My first alert\",\"severity\":\"high\",\"occurred_at\":\"2026-01-01T00:00:00Z\"}"
+```
 
 > [!WARNING]
 > This is an early build. It answers only on your own computer, and refuses to start on a network address without
@@ -58,6 +75,18 @@ Then open http://localhost:8400.
 | Lost password | In `backend`, run `uv run sentinel reset-password --email you@example.com` |
 | Port 8400 is in use or not allowed | Set `SENTINEL_PORT`, for example `set SENTINEL_PORT=8600`, and start again |
 | Sign-in does not stick in Safari | Use Chrome, Edge or Firefox. Safari needs HTTPS for secure cookies |
+
+## Measured
+
+| Target | Limit | Measured |
+|---|---|---|
+| Alert sent to shown on 5 screens, 95th percentile | 1 s | 13 ms |
+| Loading the building with 500 devices and 50,000 stored alerts, 95th percentile | 200 ms | 31 ms |
+| Burst of 1,000 alerts, none lost | 10 s | 5 s |
+
+Measured with [tools/load_test.py](tools/load_test.py) on one Linux machine, with the service and the test on the same
+computer. CI repeats it on every change. The time a screen needs to draw is not included. The 3D frame rate target has
+**not been measured yet**, because it needs an ordinary laptop with a graphics chip.
 
 ## Design
 

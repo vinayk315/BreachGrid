@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { api, ApiError, type AuditEntry, type Session } from '../../shared/api/client'
+import { api, unwrap, type AuditEntry, type Session, type State } from '../../shared/api/client'
 
 const ACTIONS: Record<string, string> = {
   'session.started': 'Signed in',
@@ -9,21 +9,29 @@ const ACTIONS: Record<string, string> = {
   'user.password_reset': 'Password reset',
   'user.disabled': 'User disabled',
   'user.enabled': 'User enabled',
+  'alert.received': 'Alert received',
+  'alert.repeated': 'Alert seen again',
+  'alert.changed': 'Alert updated',
+  'alert.expired': 'Old alerts removed',
+  'asset.changed': 'Device edited',
+  'source.created': 'Alert source added',
+  'source.disabled': 'Alert source disabled',
+  'demo.started': 'Simulation started',
 }
 
-function who(entry: AuditEntry, session: Session): string {
+function who(entry: AuditEntry, session: Session, people: State['people']): string {
   if (entry.actor === session.user.id) return 'You'
-  return entry.actor === 'system' ? 'System' : 'Another user'
+  if (entry.actor === 'system') return 'System'
+  return people.find((person) => person.id === entry.actor)?.name ?? 'Alert source'
 }
 
 /** The most recent audit entries. Administrators only: the server refuses everyone else. */
-export function Activity({ session }: { session: Session }) {
+export function Activity({ session, people }: { session: Session; people: State['people'] }) {
   const { data, error, isPending } = useQuery({
+    staleTime: 0,
     queryKey: ['audit'],
     queryFn: async () => {
-      const { data, response } = await api.GET('/audit', { params: { query: { limit: 20 } } })
-      if (!data) throw new ApiError(response)
-      return data
+      return unwrap(await api.GET('/audit', { params: { query: { limit: 50 } } }))
     },
   })
 
@@ -53,7 +61,7 @@ export function Activity({ session }: { session: Session }) {
                   <td>
                     <time dateTime={entry.at}>{new Date(entry.at).toLocaleString()}</time>
                   </td>
-                  <td>{who(entry, session)}</td>
+                  <td>{who(entry, session, people)}</td>
                   <td>{ACTIONS[entry.action] ?? entry.action}</td>
                   <td>{typeof entry.detail.address === 'string' ? entry.detail.address : ''}</td>
                 </tr>

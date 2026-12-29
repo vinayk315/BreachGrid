@@ -1,19 +1,5 @@
-import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Page } from '@playwright/test'
-
-async function signIn(page: Page, password = process.env.E2E_PASSWORD ?? '') {
-  await page.goto('/')
-  await page.getByLabel('Email').fill('admin@example.com')
-  await page.getByLabel('Password').fill(password)
-  await page.keyboard.press('Enter')
-}
-
-async function expectAccessible(page: Page) {
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze()
-  expect(violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([])
-}
+import { expect, test } from '@playwright/test'
+import { expectAccessible, signIn } from './helpers.ts'
 
 test('sign in, stay signed in, sign out', async ({ page, context }) => {
   const problems: string[] = []
@@ -25,7 +11,7 @@ test('sign in, stay signed in, sign out', async ({ page, context }) => {
 
   await signIn(page)
   await expect(page.getByText('Demo Admin, Administrator')).toBeVisible()
-  await expect(page.getByRole('cell', { name: 'Signed in' }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Load the sample office' })).toBeVisible()
   await expectAccessible(page)
 
   const [cookie] = await context.cookies()

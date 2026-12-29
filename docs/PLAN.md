@@ -61,7 +61,7 @@ automatically.
 | R10 | Restrict actions by role | A viewer gets 403 on every write |
 | R11 | Work without 3D | Every task can be done from the list with a keyboard only |
 | R12 | Show when its data is stale | The page shows a warning within 10 s of losing the server |
-| R13 | Provide a demo mode | One command loads the sample office and plays a scripted intrusion |
+| R13 | Provide a demo mode | One click loads the sample office and plays a scripted intrusion |
 
 ## Quality targets
 
@@ -77,6 +77,9 @@ Measured in CI or by a repeatable script, never estimated.
 | Q6 | Recovery | Restored from backup in under 5 minutes | Scripted restore test |
 | Q7 | Accessibility | WCAG 2.2 AA outside the 3D canvas | Automated checks and a keyboard walkthrough |
 | Q8 | Test coverage | 85% overall, 100% of lifecycle and permission rules | CI |
+
+**After M1:** Q1 to Q3 and Q8 pass in CI. Restoring a backup is tested, but Q6 is not timed. Q7 passes automated checks and
+a keyboard test. Q4 and Q5 are still to be measured on a real laptop and a limited connection.
 
 ## Milestones
 

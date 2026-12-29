@@ -10,12 +10,21 @@ const SESSION = {
   expires_at: '2030-01-01T00:00:00Z',
 }
 
+class SilentStream {
+  addEventListener() {}
+  close() {}
+}
+
 let server: Record<string, () => Response>
 const requests: Request[] = []
 
 beforeEach(() => {
   requests.length = 0
-  server = { 'GET /session': () => new Response(null, { status: 401 }) }
+  server = {
+    'GET /session': () => new Response(null, { status: 401 }),
+    'GET /state': () => Response.json({ cursor: 'a-0', spaces: [], assets: [], alerts: [], people: [] }),
+  }
+  vi.stubGlobal('EventSource', SilentStream)
   vi.stubGlobal('fetch', async (request: Request) => {
     requests.push(request)
     const path = new URL(request.url).pathname.replace('/api/v1', '')
@@ -45,11 +54,11 @@ test('signs in, then signs out with the CSRF token', async () => {
   open()
   await submit()
   expect(await screen.findByText('Asha, Viewer')).toBeVisible()
-  expect(screen.queryByText('Recent activity')).not.toBeInTheDocument()
+  expect(await screen.findByText('Ask an administrator to set one up.')).toBeVisible()
 
   await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
   expect(await screen.findByLabelText('Email')).toBeVisible()
-  expect(requests.at(-1)?.headers.get('X-CSRF-Token')).toBe('token-from-server')
+  expect(requests.find((request) => request.method === 'DELETE')?.headers.get('X-CSRF-Token')).toBe('token-from-server')
 })
 
 test.each([
@@ -70,7 +79,7 @@ test('says so when signing out fails, instead of pretending', async () => {
   server['GET /session'] = () => Response.json(SESSION)
   open()
   await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
-  expect(await screen.findByText(/You are still signed in/)).toBeVisible()
+  expect(await screen.findByText(/The server cannot be reached/)).toBeVisible()
 })
 
 test('offers to try again when the server is down', async () => {

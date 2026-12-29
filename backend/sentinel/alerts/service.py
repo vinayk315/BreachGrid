@@ -9,9 +9,9 @@ from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import Connection, delete, func, insert, select, tuple_, update
+from sqlalchemy import Connection, delete, func, insert, select, text, tuple_, update
 
-from sentinel.alerts.rules import ACTIVE, CLOSED, Severity, Status, may_move, needs_note, worst
+from sentinel.alerts.rules import CLOSED, Severity, Status, may_move, needs_note, worst
 from sentinel.alerts.schemas import (
     Accepted,
     Alert,
@@ -34,7 +34,8 @@ from sentinel.twin import service as twin
 KEEP_DELIVERIES = timedelta(days=7)
 KEEP_CLOSED = timedelta(days=180)
 REPEATED = "alert.repeated"
-_ACTIVE = [status.value for status in ACTIVE]
+# Written out, not as parameters: SQLite uses its index of active alerts only when it sees this exact text.
+_IS_ACTIVE = text("alerts.status IN ('open','acknowledged','in_progress')")
 _PUBLIC = [column for column in alerts.c if column.name not in {"source_id", "evidence", "closed_at"}]
 
 
@@ -58,7 +59,7 @@ class AlertFilter:
 
 
 def active_alerts(connection: Connection) -> list[Alert]:
-    rows = connection.execute(select(*_PUBLIC).where(alerts.c.status.in_(_ACTIVE)).order_by(alerts.c.id))
+    rows = connection.execute(select(*_PUBLIC).where(_IS_ACTIVE).order_by(alerts.c.id))
     return [_alert(row) for row in rows]
 
 
@@ -93,7 +94,7 @@ class Alerts:
                     alerts.c.source_id == source.id,
                     alerts.c.rule == new.rule,
                     func.lower(alerts.c.reported_host) == func.lower(new.host),
-                    alerts.c.status.in_(_ACTIVE),
+                    _IS_ACTIVE,
                 )
             ).one_or_none()
             if current:
@@ -244,9 +245,7 @@ class Alerts:
     def close_all_from(self, source: Source, note: str) -> None:
         """Resolve what a source left behind, as the system. Used when a demo starts again."""
         with self._bus.after_commit() as events, self._database.write() as connection:
-            open_now = select(alerts.c.id).where(
-                alerts.c.source_id == source.id, alerts.c.status.in_(_ACTIVE)
-            )
+            open_now = select(alerts.c.id).where(alerts.c.source_id == source.id, _IS_ACTIVE)
             for alert_id in connection.execute(open_now).scalars().all():
                 connection.execute(
                     update(alerts)
@@ -295,7 +294,7 @@ class Alerts:
             alerts.c.source_id == row.source_id,
             alerts.c.rule == row.rule,
             func.lower(alerts.c.reported_host) == func.lower(row.reported_host),
-            alerts.c.status.in_(_ACTIVE),
+            _IS_ACTIVE,
         )
         if connection.execute(newer).first():
             raise Problem(409, "A newer alert already covers this problem.")

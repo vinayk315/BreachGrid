@@ -137,6 +137,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/demo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Load the sample office and play a simulated intrusion (admin)
+         * @description 409 means a demo is already playing, or this installation has a real building.
+         */
+        post: operations["playDemo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/audit": {
         parameters: {
             query?: never;
@@ -270,6 +290,8 @@ export interface components {
             assets: components["schemas"]["Asset"][];
             /** @description Active alerts only */
             alerts: components["schemas"]["Alert"][];
+            /** @description Names for assignees and history */
+            people: components["schemas"]["User"][];
         };
         AuditEntry: {
             seq: number;
@@ -610,6 +632,30 @@ export interface operations {
             422: components["responses"]["Problem"];
             429: components["responses"]["TooMany"];
             503: components["responses"]["Problem"];
+        };
+    };
+    playDemo: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Value from the session response */
+                "X-CSRF-Token": components["parameters"]["Csrf"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     listAudit: {

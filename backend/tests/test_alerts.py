@@ -222,6 +222,19 @@ def test_old_data_is_removed(send, handle, app, client, monkeypatch):
     assert client.get(f"{URL}/{still_open}").status_code == 200
 
 
+def test_active_alerts_are_found_through_an_index(database):
+    active = str(service._IS_ACTIVE)
+    listed = "'" + "','".join(status.value for status in Status if status not in CLOSED) + "'"
+    assert active == f"alerts.status IN ({listed})"
+    same_problem = f"source_id = 'a' AND rule = 'b' AND lower(reported_host) = 'c' AND {active}"
+    with database.read() as connection:
+        for condition in (same_problem, active):
+            plan = connection.exec_driver_sql(
+                f"EXPLAIN QUERY PLAN SELECT * FROM alerts WHERE {condition}"
+            ).all()
+            assert "USING INDEX alerts_" in plan[0][3]
+
+
 def test_severity_order_and_closed_states():
     assert worst(Severity.LOW, Severity.CRITICAL) == Severity.CRITICAL
     assert worst(Severity.HIGH, Severity.MEDIUM) == Severity.HIGH
