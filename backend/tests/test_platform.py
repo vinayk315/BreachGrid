@@ -6,10 +6,12 @@ from uuid import UUID
 
 import pytest
 from fastapi import Depends
+from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from sqlalchemy.exc import OperationalError
 
 from sentinel.identity.access import public
+from sentinel.main import create_app
 from sentinel.platform.clock import new_id
 from sentinel.platform.database import MIGRATIONS, Database
 from sentinel.platform.limits import AttemptLimiter
@@ -27,6 +29,7 @@ def structure(connection) -> dict[str, str]:
     return {name: re.sub(r"\s+", " ", re.sub(r"--.*", "", sql)).strip() for name, sql in rows}
 
 
+@pytest.mark.sqlite_only
 def test_migrations_produce_the_contract(database):
     expected = sqlite3.connect(":memory:")
     expected.executescript(SCHEMA.read_text(encoding="utf-8"))
@@ -40,6 +43,7 @@ def test_migrating_twice_is_harmless(database):
     assert database.is_ready()
 
 
+@pytest.mark.sqlite_only
 def test_every_connection_enforces_the_database_rules(database):
     with database.read() as connection:
         for pragma in ("foreign_keys", "recursive_triggers"):
@@ -167,3 +171,9 @@ def test_limiter_window_slides_and_forgets():
     clock[0] = 100.0
     limiter.take("b")
     assert len(limiter._attempts) == 1
+
+
+def test_browsers_are_told_to_use_https_behind_a_proxy(settings, identity):
+    app = create_app(settings.model_copy(update={"behind_tls": True}), identity)
+    with TestClient(app, base_url="https://testserver") as client:
+        assert "max-age" in client.get("/health/live").headers["Strict-Transport-Security"]

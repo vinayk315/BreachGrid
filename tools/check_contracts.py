@@ -103,7 +103,8 @@ def api():
             uses_cookie = "security" not in op
             if method != "get" and uses_cookie and {"$ref": "#/components/parameters/Csrf"} not in op.get("parameters", []):
                 unsafe.append(f"{method} {path}")
-    check("signing in is the only public call", public == ["post /session"])
+    signing_in = {"post /session", "get /session/methods", "get /session/company", "get /session/company/callback"}
+    check("only the calls for signing in are public", set(public) == signing_in)
     check("every write from a browser needs a CSRF token", unsafe == [])
 
 

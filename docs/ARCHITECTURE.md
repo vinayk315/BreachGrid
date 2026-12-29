@@ -135,16 +135,15 @@ docs/
 
 ## Deployment
 
-| | v0.1 | v1.0 |
+| | One computer | Team server |
 |---|---|---|
-| Shape | One container; the API serves the built web app | Same container, 2 or more copies |
-| Database | SQLite file on a volume | PostgreSQL |
-| Live updates between copies | Not needed, one process | PostgreSQL `LISTEN/NOTIFY` |
-| TLS | Reverse proxy | Reverse proxy |
-| Backup | Nightly online copy, restore tested in CI | Point-in-time recovery |
+| Start with | `Start SENTINEL-X.bat` or `sentinel serve` | [deploy/compose.yaml](../deploy/compose.yaml) |
+| Database | SQLite file | PostgreSQL |
+| HTTPS | Not needed, answers on 127.0.0.1 only | Proxy with automatic certificates |
+| Backup | `sentinel backup` | `pg_dump`, restore tested in CI |
 
-v0.1 must run as **exactly one process**, because live events stay in memory. Start-up fails if more than one
-worker is configured.
+Both run **exactly one process**, because live events stay in memory. Start-up fails if more than one worker is configured. A second
+copy would need events to travel through the database, for example with PostgreSQL `LISTEN/NOTIFY`.
 
 ## Observability
 
@@ -171,7 +170,7 @@ Each upgrade waits for its trigger. This keeps the design ready without carrying
 
 | Add | When |
 |---|---|
-| PostgreSQL | A second process is needed, or writes queue for more than 100 ms |
+| A second copy, with `LISTEN/NOTIFY` | One process cannot serve everyone, or updates must not interrupt anyone |
 | Background worker | A task takes longer than 2 s (AI explanations, imports) |
 | Redis | PostgreSQL notifications measurably limit live updates |
 | Time-series storage | Real sensors arrive |

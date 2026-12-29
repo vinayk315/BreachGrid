@@ -1,0 +1,46 @@
+# SENTINEL-X with PostgreSQL and automatic HTTPS. Instructions: docs/OPERATIONS.md
+name: sentinel-x
+
+services:
+  app:
+    build: ..
+    restart: unless-stopped
+    depends_on: {db: {condition: service_healthy}}
+    env_file: [{path: .env, required: true}]
+    environment:
+      SENTINEL_DATABASE_URL: postgresql://sentinel:${DB_PASSWORD:?copy .env.example to .env first}@db/sentinel
+      SENTINEL_ALLOWED_HOSTS: '["${SITE:?}", "localhost"]'
+      SENTINEL_PUBLIC_URL: https://${SITE}
+      SENTINEL_BEHIND_TLS: "true"
+      SENTINEL_TRUSTED_PROXY: 172.30.77.2
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: {inside: {}, outside: {}}
+
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sentinel
+      POSTGRES_DB: sentinel
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck: {test: [CMD, pg_isready, -U, sentinel], interval: 3s, retries: 20}
+    networks: [inside]
+
+  proxy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [app]
+    environment: {SITE: "${SITE}"}
+    ports: ["80:80", "443:443"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", certificates:/data]
+    networks: {outside: {ipv4_address: 172.30.77.2}}
+
+networks:
+  inside: {internal: true} # the database cannot be reached from outside, and cannot call out
+  outside: {ipam: {config: [{subnet: 172.30.77.0/24}]}}
+
+volumes: {db: {}, certificates: {}}

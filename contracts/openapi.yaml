@@ -68,6 +68,48 @@ paths:
         '401': {$ref: '#/components/responses/Problem'}
         '403': {$ref: '#/components/responses/Problem'}
 
+  /session/methods:
+    get:
+      tags: [session]
+      operationId: getSignInMethods
+      summary: The ways to sign in
+      security: []
+      responses:
+        '200':
+          description: Methods
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [password, company]
+                properties:
+                  password: {type: boolean}
+                  company: {type: [string, 'null'], description: Name of the company account. Null when it is not set up}
+
+  /session/company:
+    get:
+      tags: [session]
+      operationId: startCompanySignIn
+      summary: Go to the company's sign-in page (OpenID Connect)
+      security: []
+      responses:
+        '303': {description: To the company's sign-in page}
+        '404': {$ref: '#/components/responses/Problem'}
+
+  /session/company/callback:
+    get:
+      tags: [session]
+      operationId: finishCompanySignIn
+      summary: Return from the company's sign-in page
+      security: []
+      parameters:
+        - {name: state, in: query, schema: {type: string, maxLength: 200}}
+        - {name: code, in: query, schema: {type: string, maxLength: 4000}}
+      responses:
+        '303': {description: To the start page. It explains a refusal}
+        '404': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+
   /state:
     get:
       tags: [live]

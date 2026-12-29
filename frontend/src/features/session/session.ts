@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { api, ApiError, type Session } from '../../shared/api/client'
+import { API, api, ApiError, unwrap, type Session } from '../../shared/api/client'
 
 export const sessionKey = ['session'] as const
+export const COMPANY_SIGN_IN = `${API}/session/company`
 
 /** Return to the sign-in screen and drop everything this person loaded, so nothing is left for the next. */
 export function forgetSession(queries: QueryClient) {
@@ -19,6 +20,15 @@ export function useSession() {
       if (!data) throw new ApiError(response)
       return data
     },
+  })
+}
+
+/** The ways to sign in. Passwords are assumed until the server says otherwise. */
+export function useSignInMethods() {
+  return useQuery({
+    queryKey: ['sign-in-methods'],
+    staleTime: Infinity,
+    queryFn: async () => unwrap(await api.GET('/session/methods')),
   })
 }
 

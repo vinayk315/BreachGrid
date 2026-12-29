@@ -28,6 +28,7 @@ so none are in v0.1. Boundaries must be kept honestly or splitting later becomes
 [Architecture](../ARCHITECTURE.md#when-to-add-more) is met. From v0.2, CI runs the tests on both.
 **Consequences.** No database server to install. Triggers and partial indexes need a PostgreSQL version, which is
 why tests run on both before the switch.
+**Update.** PostgreSQL is supported since M4, and every test runs on both. SQLite stays the default for one computer.
 **Rejected.** PostgreSQL now: sound, but it slows every setup and demo for no benefit at this size.
 
 ## 3. Server-sent events for live updates

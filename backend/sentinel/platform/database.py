@@ -10,19 +10,36 @@ from alembic import command
 from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
-from sqlalchemy import Connection, Engine, MetaData, create_engine, event, text
+from sqlalchemy import Connection, Engine, MetaData, create_engine, event, make_url, text
 
 MIGRATIONS = Path(__file__).resolve().parents[2] / "migrations"
 
 metadata = MetaData()
 
+WRITE_LOCK = 0x53454E54
+POSTGRESQL = {
+    "connect_timeout": 5,
+    "options": "-c statement_timeout=30000 -c lock_timeout=5000 -c timezone=UTC",
+}
+
 
 class Database:
-    def __init__(self, path: Path) -> None:
+    """SQLite in one file, or PostgreSQL when a URL is given."""
+
+    def __init__(self, path: Path, url: str = "") -> None:
         self.path = path
-        self.engine: Engine = create_engine(f"sqlite:///{path.as_posix()}")
-        event.listen(self.engine, "connect", _configure)
-        event.listen(self.engine, "begin", _begin)
+        self.is_postgresql = bool(url)
+        if url:
+            self.engine: Engine = create_engine(
+                make_url(url).set(drivername="postgresql+psycopg"),
+                pool_pre_ping=True,
+                connect_args=POSTGRESQL,
+            )
+            event.listen(self.engine, "begin", _begin_postgresql)
+        else:
+            self.engine = create_engine(f"sqlite:///{path.as_posix()}")
+            event.listen(self.engine, "connect", _configure)
+            event.listen(self.engine, "begin", _begin)
 
     @contextmanager
     def read(self) -> Iterator[Connection]:
@@ -36,7 +53,8 @@ class Database:
             yield connection
 
     def migrate(self) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+        if not self.is_postgresql:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.write() as connection:
             config = _alembic_config()
             config.attributes["connection"] = connection
@@ -44,7 +62,7 @@ class Database:
 
     def is_ready(self) -> bool:
         """True when the database answers and its structure is the one this version expects."""
-        if not self.path.is_file():
+        if not self.is_postgresql and not self.path.is_file():
             return False
         with self.read() as connection:
             connection.execute(text("SELECT 1"))
@@ -84,6 +102,12 @@ def _configure(connection: Any, _record: Any) -> None:
         "trusted_schema = OFF",
     ):
         connection.execute(f"PRAGMA {pragma}")
+
+
+def _begin_postgresql(connection: Connection) -> None:
+    if connection.get_execution_options().get("write", False):
+        # Writers take turns, as they do in SQLite. The audit chain depends on it.
+        connection.exec_driver_sql(f"SELECT pg_advisory_xact_lock({WRITE_LOCK})")
 
 
 def _begin(connection: Connection) -> None:

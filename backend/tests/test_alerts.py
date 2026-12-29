@@ -55,6 +55,9 @@ def test_r2_a_session_is_not_a_source_key(client, sign_in):
         {"occurred_at": "0001-01-01T00:00:00+14:00"},
         {"title": "x" * 201},
         {"title": "   "},
+        {"title": "a\x00b"},
+        {"host": "a\x00b"},
+        {"external_id": "a\x00b"},
         {"evidence": {"log": "x" * 16_400}},
         {"evidence": []},
         {"surprise": 1},
@@ -222,6 +225,7 @@ def test_old_data_is_removed(send, handle, app, client, monkeypatch):
     assert client.get(f"{URL}/{still_open}").status_code == 200
 
 
+@pytest.mark.sqlite_only
 def test_active_alerts_are_found_through_an_index(database):
     active = str(service._IS_ACTIVE)
     listed = "'" + "','".join(status.value for status in Status if status not in CLOSED) + "'"

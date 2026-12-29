@@ -1,0 +1,7 @@
+# Caddy gets and renews the certificate by itself when {$SITE} is a public name that points to this server.
+{$SITE} {
+	reverse_proxy app:8400 {
+		# Send live events at once.
+		flush_interval -1
+	}
+}

@@ -25,6 +25,8 @@ CREATE INDEX incident_alerts_incident ON incident_alerts(incident_id);
 
 
 def upgrade() -> None:
+    if op.get_bind().dialect.name == "postgresql":
+        return  # part of 0001 there
     for statement in STATEMENTS.split(";\n"):
         if statement.strip():
             op.execute(statement)

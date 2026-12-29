@@ -1,33 +1,79 @@
 import itertools
+import os
 from collections.abc import Iterator
 from pathlib import Path
+from uuid import uuid4
 
+import psycopg
 import pytest
 from argon2 import PasswordHasher
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import make_url
 
 from sentinel.demo import load_sample_office
 from sentinel.identity.rules import Role
 from sentinel.identity.service import Identity
-from sentinel.main import create_app
+from sentinel.main import create_app, open_database
 from sentinel.platform.database import Database
 from sentinel.platform.settings import Settings
 
 FAST_HASHER = PasswordHasher(time_cost=1, memory_cost=8, parallelism=1)
 
 
+# Set to a PostgreSQL server where databases may be created, to run every test on PostgreSQL instead of SQLite.
+POSTGRESQL = os.environ.get("TEST_POSTGRESQL_URL", "")
+
+
+def pytest_collection_modifyitems(items) -> None:
+    for item in items:
+        if POSTGRESQL and item.get_closest_marker("sqlite_only"):
+            item.add_marker(pytest.mark.skip(reason="looks inside the SQLite file"))
+
+
+@pytest.fixture(scope="session")
+def template() -> Iterator[str]:
+    """A migrated PostgreSQL database that each test copies."""
+    if not POSTGRESQL:
+        yield ""
+        return
+    name = "sentinel_test_template"
+    with psycopg.connect(POSTGRESQL, autocommit=True) as server:
+        server.execute(f"DROP DATABASE IF EXISTS {name}")
+        server.execute(f"CREATE DATABASE {name}")
+    database = Database(Path(), make_url(POSTGRESQL).set(database=name).render_as_string(False))
+    database.migrate()
+    database.close()
+    yield name
+    with psycopg.connect(POSTGRESQL, autocommit=True) as server:
+        server.execute(f"DROP DATABASE {name}")
+
+
 @pytest.fixture
-def settings(tmp_path: Path) -> Settings:
+def database_url(template: str) -> Iterator[str]:
+    if not template:
+        yield ""
+        return
+    name = f"sentinel_test_{uuid4().hex}"
+    with psycopg.connect(POSTGRESQL, autocommit=True) as server:
+        server.execute(f"CREATE DATABASE {name} TEMPLATE {template}")
+        yield make_url(POSTGRESQL).set(database=name).render_as_string(False)
+        server.execute(f"DROP DATABASE {name} WITH (FORCE)")
+
+
+@pytest.fixture
+def settings(tmp_path: Path, database_url: str) -> Settings:
     web = tmp_path / "web"
     web.mkdir()
     (web / "index.html").write_text("<!doctype html><title>SENTINEL-X</title>")
-    return Settings(data_dir=tmp_path / "data", web_dir=web, allowed_hosts=["testserver"])
+    return Settings(
+        data_dir=tmp_path / "data", database_url=database_url, web_dir=web, allowed_hosts=["testserver"]
+    )
 
 
 @pytest.fixture
 def database(settings: Settings) -> Iterator[Database]:
-    database = Database(settings.database_path)
+    database = open_database(settings)
     database.migrate()
     yield database
     database.close()

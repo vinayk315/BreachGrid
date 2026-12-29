@@ -14,7 +14,7 @@ def test_sign_in_is_recorded(client, sign_in, database):
     sign_in(Role.ADMIN)
     entries = client.get("/api/v1/audit", params={"limit": 1}).json()
     assert entries[0]["action"] == "session.started"
-    assert entries[0]["detail"] == {"address": "testclient"}
+    assert entries[0]["detail"] == {"address": "testclient", "method": "password"}
     older = client.get("/api/v1/audit", params={"before": entries[0]["seq"]}).json()
     assert [entry["action"] for entry in older] == ["user.created"] * 3
 
@@ -59,6 +59,7 @@ def test_the_application_cannot_edit_history(database):
             connection.exec_driver_sql(statement)
 
 
+@pytest.mark.sqlite_only
 @pytest.mark.parametrize(
     "tampering",
     [

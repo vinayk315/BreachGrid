@@ -7,7 +7,7 @@ from http import HTTPStatus
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import DataError, OperationalError
 from starlette.exceptions import HTTPException
 
 from sentinel.platform.logs import request_id
@@ -49,6 +49,11 @@ def install(app: FastAPI) -> None:
         # Pydantic errors contain the rejected input, which can be a password. Report the place and rule only.
         parts = [f"{'.'.join(str(step) for step in item['loc'])}: {item['type']}" for item in error.errors()]
         return problem_response(422, "; ".join(parts[:10]))
+
+    @app.exception_handler(DataError)
+    async def on_unstorable(_: Request, error: DataError) -> JSONResponse:
+        log.warning("value refused by the database", extra={"fields": {"cause": type(error.orig).__name__}})
+        return problem_response(422, "A value cannot be stored.")
 
     @app.exception_handler(OperationalError)
     async def on_database(_: Request, error: OperationalError) -> JSONResponse:

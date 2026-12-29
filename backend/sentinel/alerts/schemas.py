@@ -4,7 +4,7 @@ import json
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
-from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 
 from sentinel.alerts.rules import Severity, Status
 from sentinel.audit.schemas import AuditEntryOut
@@ -24,6 +24,13 @@ def _small_enough(value: dict[str, Any]) -> dict[str, Any]:
     return value
 
 
+def _without_nul(value: object) -> object:
+    # PostgreSQL cannot store this character, and it has no place in a name or a title.
+    if isinstance(value, str) and "\x00" in value:
+        raise ValueError("contains a NUL character")
+    return value
+
+
 class NewAlert(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
@@ -35,6 +42,8 @@ class NewAlert(BaseModel):
     technique: str | None = Field(default=None, pattern=r"^T[0-9]{4}(\.[0-9]{3})?$")
     occurred_at: Annotated[AwareDatetime, AfterValidator(_sensible_time)]
     evidence: Annotated[dict[str, Any], AfterValidator(_small_enough)] = Field(default_factory=dict)
+
+    _printable = field_validator("external_id", "host", "rule", "title")(_without_nul)
 
 
 class Accepted(BaseModel):

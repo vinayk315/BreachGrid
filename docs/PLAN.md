@@ -1,6 +1,6 @@
 # Product plan
 
-**Status:** approved for build · **Current target:** v0.1 · **Replaces:** the eight documents in
+**Status:** M0 to M3 done, M4 done except the outside review · **Replaces:** the eight documents in
 [archive/vision-2026-07](archive/vision-2026-07/README.md) as the working plan
 
 ## Vision
@@ -78,8 +78,8 @@ Measured in CI or by a repeatable script, never estimated.
 | Q7 | Accessibility | WCAG 2.2 AA outside the 3D canvas | Automated checks and a keyboard walkthrough |
 | Q8 | Test coverage | 85% overall, 100% of lifecycle and permission rules | CI |
 
-**After M1:** Q1 to Q3 and Q8 pass in CI. Restoring a backup is tested, but Q6 is not timed. Q7 passes automated checks and
-a keyboard test. Q4 and Q5 are still to be measured on a real laptop and a limited connection.
+**Now:** Q1 to Q3, Q6 and Q8 pass in CI. Q7 passes automated checks and a keyboard test. Q4 and Q5 are still to be measured on a
+real laptop and a limited connection.
 
 ## Milestones
 
@@ -92,6 +92,18 @@ Effort is a planning estimate in full working days for one developer. Replace it
 | **M2 Real alerts, v0.2** | Wazuh connector, incidents, asset import from CSV | A real Wazuh alert lights the right room | 12 days |
 | **M3 AI analyst, v0.3** | Plain-language explanation with cited evidence | Passes the evaluation set, including prompt-injection cases | 10 days |
 | **M4 Production, v1.0** | PostgreSQL, single sign-on, building editor, hardening | Independent security review, restore drill, upgrade test | 20 days |
+
+### What is left before calling it 1.0
+
+| Open | Why it is still open |
+|---|---|
+| Independent security review | It must be done by someone who did not build it |
+| 3D frame rate on an ordinary laptop (Q4) | Needs a real graphics chip, which CI does not have |
+| First load on a 10 Mbit/s connection (Q5) | Not measured yet |
+| The question from the risk list: is 3D faster than a list? | Needs five people and a stopwatch |
+| Company sign-in with a real provider | Tested against a stand-in only |
+| AI analyst with a hosted model | Tested against a stand-in. The free local model is tested for real |
+| More than one copy at a time | Live events are in memory. Wait until one copy is not enough |
 
 ### Later, only with evidence of need
 

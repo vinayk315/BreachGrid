@@ -22,6 +22,7 @@ beforeEach(() => {
   requests.length = 0
   server = {
     'GET /session': () => new Response(null, { status: 401 }),
+    'GET /session/methods': () => Response.json({ password: true, company: null }),
     'GET /state': () => Response.json({ cursor: 'a-0', spaces: [], assets: [], alerts: [], incidents: [], people: [] }),
   }
   vi.stubGlobal('EventSource', SilentStream)
@@ -89,4 +90,19 @@ test('offers to try again when the server is down', async () => {
   server['GET /session'] = () => Response.json(SESSION)
   await userEvent.click(retry)
   expect(await screen.findByText('Asha, Viewer')).toBeVisible()
+})
+
+test('offers the company account, and only that when passwords are off', async () => {
+  server['GET /session/methods'] = () => Response.json({ password: false, company: 'Example Ltd' })
+  open()
+  const link = await screen.findByRole('link', { name: 'Sign in with Example Ltd' })
+  expect(link).toHaveAttribute('href', expect.stringMatching(/\/api\/v1\/session\/company$/))
+  expect(screen.queryByLabelText('Password')).not.toBeInTheDocument()
+})
+
+test('explains why the company account gave no access', async () => {
+  window.history.replaceState(null, '', '/?company-sign-in=no-account')
+  open()
+  expect(await screen.findByText(/Ask an administrator to add you/)).toBeVisible()
+  expect(window.location.search).toBe('')
 })
