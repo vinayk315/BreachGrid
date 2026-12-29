@@ -11,6 +11,9 @@ from sentinel.identity.rules import GRANTS, Permission, Role, allowed
 EVERYONE = set(Role)
 EXPECTED = {
     ("POST", "/api/v1/session"): "public",
+    ("GET", "/api/v1/session/methods"): "public",
+    ("GET", "/api/v1/session/company"): "public",
+    ("GET", "/api/v1/session/company/callback"): "public",
     ("GET", "/api/v1/session"): EVERYONE,
     ("DELETE", "/api/v1/session"): EVERYONE,
     ("GET", "/api/v1/audit"): {Role.ADMIN},

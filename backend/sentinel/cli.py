@@ -3,6 +3,7 @@
 import argparse
 import getpass
 import os
+import secrets
 import sys
 from pathlib import Path
 
@@ -13,7 +14,7 @@ from sentinel.alerts.service import Alerts, SourceError
 from sentinel.audit import service as audit
 from sentinel.identity.rules import Role
 from sentinel.identity.service import Identity, UserError
-from sentinel.main import create_app
+from sentinel.main import create_app, open_database
 from sentinel.platform.database import Database
 from sentinel.platform.events import EventBus
 from sentinel.platform.logs import configure_logging
@@ -32,7 +33,7 @@ def main(arguments: list[str] | None = None) -> int:
     if options.command == "serve":
         return _serve(settings)
 
-    database = Database(settings.database_path)
+    database = open_database(settings)
     try:
         if options.command == "setup":
             database.migrate()
@@ -65,7 +66,9 @@ def _run(options: argparse.Namespace, database: Database) -> int:
             identity.add_user(email, name, Role.ADMIN, _new_password())
             print(f"Done. Sign in as {email.strip().lower()}.")
         case "add-user":
-            identity.add_user(options.email, options.name, Role(options.role), _new_password())
+            # People who use company sign-in get a random password that nobody knows.
+            password = secrets.token_urlsafe(32) if options.sso else _new_password()
+            identity.add_user(options.email, options.name, Role(options.role), password)
             print("Done.")
         case "reset-password":
             identity.reset_password(options.email, _new_password())
@@ -87,6 +90,8 @@ def _run(options: argparse.Namespace, database: Database) -> int:
             Alerts(database, EventBus()).disable_source(options.name)
             print("Done.")
         case "backup":
+            if database.is_postgresql:
+                raise UserError("use pg_dump for PostgreSQL: see docs/OPERATIONS.md")
             target = Path(options.to)
             if target.exists():
                 raise UserError(f"{target} already exists")
@@ -103,7 +108,7 @@ def _run(options: argparse.Namespace, database: Database) -> int:
 
 
 def _serve(settings: Settings) -> int:
-    database = Database(settings.database_path)
+    database = open_database(settings)
     ready = database.is_ready()
     database.close()
     if not ready:
@@ -168,4 +173,7 @@ def _parser() -> argparse.ArgumentParser:
             command.add_argument("--name", required=name != "setup")
         if name == "add-user":
             command.add_argument("--role", required=True, choices=[role.value for role in Role])
+            command.add_argument(
+                "--sso", action="store_true", help="no password: this person uses company sign-in"
+            )
     return parser

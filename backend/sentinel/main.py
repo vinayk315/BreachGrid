@@ -27,6 +27,7 @@ from sentinel.identity import routes as identity_routes
 from sentinel.identity.access import public, requires
 from sentinel.identity.rules import Permission
 from sentinel.identity.service import Identity
+from sentinel.identity.sso import CompanySignIn
 from sentinel.incidents import routes as incident_routes
 from sentinel.incidents.service import Incidents
 from sentinel.live import routes as live_routes
@@ -53,8 +54,12 @@ async def keep_clean(alerts: Alerts, stopping: asyncio.Event) -> None:
             await asyncio.wait_for(stopping.wait(), 60 * 60)
 
 
+def open_database(settings: Settings) -> Database:
+    return Database(settings.database_path, settings.database_url.get_secret_value())
+
+
 def create_app(settings: Settings, identity: Identity | None = None) -> FastAPI:
-    database = Database(settings.database_path)
+    database = open_database(settings)
     bus = EventBus()
     alerts = Alerts(database, bus)
     demo = Demo(database, bus, alerts)
@@ -78,6 +83,8 @@ def create_app(settings: Settings, identity: Identity | None = None) -> FastAPI:
     app.state.bus = bus
     app.state.alerts = alerts
     app.state.twin = Twin(database, bus)
+    app.state.password_sign_in = settings.password_sign_in
+    app.state.sso = CompanySignIn(settings) if settings.sso_issuer else None
     app.state.incidents = Incidents(database, bus)
     app.state.assistant = Assistant(database, alerts, provider_from(settings))
     app.state.demo = demo
@@ -120,5 +127,5 @@ def create_app(settings: Settings, identity: Identity | None = None) -> FastAPI:
         app.mount("/", StaticFiles(directory=settings.web_dir, html=True), name="web")
 
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts, www_redirect=False)
-    app.add_middleware(RequestGuard)
+    app.add_middleware(RequestGuard, https_only=settings.behind_tls)
     return app

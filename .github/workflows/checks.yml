@@ -31,6 +31,23 @@ jobs:
       - run: uv run pytest --cov
       - run: uv run python ../tools/check_contracts.py
 
+  postgresql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults: {run: {working-directory: backend}}
+    services:
+      postgres:
+        image: postgres:17
+        env: {POSTGRES_PASSWORD: test}
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 20
+    env: {TEST_POSTGRESQL_URL: "postgresql://postgres:test@127.0.0.1:5432/postgres"}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+      - run: uv sync --locked
+      - run: uv run pytest
+
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -90,6 +107,14 @@ jobs:
           docker run -d --name app -v data:/data -e SENTINEL_BEHIND_TLS=true -p 127.0.0.1:8400:8400 sentinel-x
           for i in $(seq 30); do curl -sf http://localhost:8400/health/ready && exit 0; sleep 1; done
           docker logs app; exit 1
+
+  production:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults: {run: {working-directory: deploy}}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - run: ./test.sh
 
   speed:
     runs-on: ubuntu-latest

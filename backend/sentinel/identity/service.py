@@ -89,24 +89,51 @@ class Identity:
             return None
 
         self._by_account.reset(account)
+        return self._start_session(row.id, address, "password", row.password_hash)
+
+    def sign_in_company(self, email: str, address: str) -> Session | None:
+        """A session for someone whose identity the company's sign-in service has already proven."""
+        with self._database.read() as connection:
+            row = connection.execute(
+                select(users).where(users.c.email == email.strip().lower())
+            ).one_or_none()
+        if row is None or row.disabled_at is not None:
+            with self._database.write() as connection:
+                audit.record(
+                    connection,
+                    "system",
+                    "session.refused",
+                    row.id if row else "unknown",
+                    {"address": address},
+                )
+            return None
+        return self._start_session(row.id, address, "company")
+
+    def _start_session(
+        self, user_id: str, address: str, method: str, checked_hash: str | None = None
+    ) -> Session | None:
         token = secrets.token_urlsafe(32)
         moment = now()
         with self._database.write() as connection:
-            # Read again under the write lock: the account may have changed while the password was checked.
-            current = connection.execute(select(users).where(users.c.id == row.id)).one_or_none()
-            if current is None or current.disabled_at or current.password_hash != row.password_hash:
+            # Read again under the write lock: the account may have changed while the person was checked.
+            current = connection.execute(select(users).where(users.c.id == user_id)).one_or_none()
+            if current is None or current.disabled_at:
+                return None
+            if checked_hash is not None and current.password_hash != checked_hash:
                 return None
             _delete_dead_sessions(connection, moment)
             connection.execute(
                 insert(sessions).values(
                     token_hash=token_hash(token),
-                    user_id=row.id,
+                    user_id=user_id,
                     created_at=to_text(moment),
                     last_seen_at=to_text(moment),
                     expires_at=to_text(moment + ABSOLUTE_LIMIT),
                 )
             )
-            audit.record(connection, row.id, "session.started", row.id, {"address": address})
+            audit.record(
+                connection, user_id, "session.started", user_id, {"address": address, "method": method}
+            )
         return Session(_user(current), token, moment + ABSOLUTE_LIMIT)
 
     def find_session(self, token: str, active: bool = True) -> Session | None:

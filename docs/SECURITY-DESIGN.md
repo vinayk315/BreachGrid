@@ -38,6 +38,7 @@ usernames and commands that end up in alert text.
 | Threat | Control | Proven by |
 |---|---|---|
 | Password guessing | Argon2id, per-account and per-address limits, same answer for unknown users | Rate-limit and timing tests |
+| Forged company sign-in | Signed tokens only, checked issuer, audience, nonce and verified email; PKCE; the answer works once, in the same browser | Tests with a misbehaving service |
 | Stolen session | HttpOnly, Secure, SameSite=Strict cookie; hashed at rest; 30-minute idle and 12-hour limit; revoked on sign-out | Session tests |
 | Forged request from another site | SameSite cookie, CSRF token, JSON only | Negative tests on every write |
 | Forged alerts | One revocable key per source, hashed at rest | R2 test |
@@ -49,7 +50,7 @@ usernames and commands that end up in alert text.
 | Secret in the repository | Secret scan before commit and in CI | CI |
 
 The per-account limit has a cost: someone who knows an email address can keep that account from signing in for
-15 minutes at a time. Existing sessions are not affected. Single sign-on in v1.0 removes this trade-off.
+15 minutes at a time. Existing sessions are not affected. Company sign-in with passwords turned off removes this trade-off.
 
 The hash chain makes tampering **detectable**. It cannot stop someone who controls the whole server, which is
 why the daily hash is stored elsewhere.

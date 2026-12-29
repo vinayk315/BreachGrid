@@ -83,6 +83,7 @@ def test_success_clears_the_account_limit(client, passwords):
         assert attempt(client, password=passwords[Role.ANALYST]).status_code == 200
 
 
+@pytest.mark.sqlite_only
 def test_session_token_is_not_stored(client, sign_in, database):
     sign_in()
     token = client.cookies[COOKIE]
@@ -161,6 +162,7 @@ def test_rejected_input_is_not_repeated(client):
     assert "s3cret" not in response.text
 
 
+@pytest.mark.sqlite_only
 def test_deleting_a_user_row_deletes_sessions(client, sign_in, database):
     sign_in()
     with sqlite3.connect(database.path) as raw:

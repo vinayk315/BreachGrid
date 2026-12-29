@@ -7,6 +7,8 @@ down_revision = "0001"
 
 
 def upgrade() -> None:
+    if op.get_bind().dialect.name == "postgresql":
+        return  # part of 0001 there
     op.execute("CREATE INDEX audit_subject ON audit_log(subject, seq)")
 
 

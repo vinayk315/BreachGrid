@@ -40,3 +40,5 @@ backend/data/
 .coverage*
 frontend/test-results/
 frontend/playwright-report/
+deploy/.env
+deploy/backup.sql

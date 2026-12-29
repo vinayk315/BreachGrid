@@ -25,7 +25,7 @@ SENTINEL-X places every device in a 3D model of the building, so when an alert a
 | M1 Core loop, v0.1 | The five steps above, with a sample office and demo mode | Done |
 | M2 Real alerts, v0.2 | Wazuh connector, incidents, device import, building editor | Done |
 | M3 AI analyst, v0.3 | Plain-language explanations that cite their evidence | Done |
-| M4 Production, v1.0 | PostgreSQL, single sign-on, building editor, independent review | Planned |
+| M4 Production | PostgreSQL, company sign-in, automatic HTTPS, tested restore | Done, except an [outside review](docs/PLAN.md#what-is-left-before-calling-it-10) |
 
 ## Run it
 
@@ -64,6 +64,7 @@ the building for about 35 seconds. Nothing on your network is touched.
 | Add many devices | **Edit**, then **Import devices** with a CSV file |
 | Receive Wazuh alerts | [Wazuh connector](integrations/wazuh/README.md) |
 | Have alerts explained | [AI analyst](docs/AI-ANALYST.md), free on your own computer |
+| Run it on a server for a team | [Operations](docs/OPERATIONS.md) |
 | Handle related alerts together | Open an alert, then **Incident**, then **Add** |
 
 ### Send your own alert
@@ -75,8 +76,8 @@ curl http://localhost:8400/api/v1/ingest/alerts -H "Authorization: Bearer YOUR_K
 ```
 
 > [!WARNING]
-> This is an early build. It answers only on your own computer, and refuses to start on a network address without
-> HTTPS. Do not put real building or security data in it yet.
+> No independent security review has been done. Started this way, it answers only on your own computer. Do not put real
+> building data on a server that others can reach before such a review.
 
 | Problem | Fix |
 |---|---|
@@ -104,6 +105,7 @@ computer. CI repeats it on every change. The time a screen needs to draw is not 
 | [Architecture](docs/ARCHITECTURE.md) | Modules, alert flow, live updates, failure behaviour, deployment |
 | [Security design](docs/SECURITY-DESIGN.md) | Threats, controls, permissions, alert lifecycle, AI rules |
 | [AI analyst](docs/AI-ANALYST.md) | How to turn it on, what it receives, and its limits |
+| [Operations](docs/OPERATIONS.md) | Server setup, company sign-in, backup, updates |
 | [Decisions](docs/adr/README.md) | What was chosen, what was rejected, and why |
 | [API contract](contracts/openapi.yaml) | OpenAPI 3.1 |
 | [Database schema](contracts/schema.sql) | Tables, constraints and triggers |
@@ -126,8 +128,8 @@ uv run python ../tools/check_contracts.py
 
 ## Technology
 
-React, TypeScript and React Three Fiber on the front end. Python, FastAPI and SQLite on the back end, moving to
-PostgreSQL by v1.0. One process, one command.
+React, TypeScript and React Three Fiber on the front end. Python and FastAPI on the back end, with SQLite
+on one computer and PostgreSQL on a team server. One process, one command.
 
 ## Licence
 
