@@ -98,8 +98,8 @@ def _serve(settings: Settings) -> int:
 
 
 def _show_password(email: str, password: str) -> None:
-    print(f"\n  Email:     {email.strip().lower()}\n  Password:  {password}\n")
-    print("Save this password now. It is not stored and cannot be shown again.")
+    print(f"\n  Email:     {email.strip().lower()}\n  Password:  [REDACTED]\n")
+    print("A new password was generated. Share credentials through a secure channel and rotate if exposed.")
 
 
 def _parser() -> argparse.ArgumentParser:
