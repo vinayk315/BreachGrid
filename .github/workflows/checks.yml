@@ -57,9 +57,10 @@ jobs:
       - name: First start on a computer without uv, then a second start
         shell: cmd
         run: |
-          (echo ci@example.com& echo CI)> "%TEMP%\answers.txt"
-          call "Start SENTINEL-X.bat" prepare < "%TEMP%\answers.txt" || exit /b 1
-          call "Start SENTINEL-X.bat" prepare < nul || exit /b 1
+          set "SENTINEL_SETUP_ARGS=--email ci@example.com --name CI"
+          call "Start SENTINEL-X.bat" prepare || exit /b 1
+          set "SENTINEL_SETUP_ARGS="
+          call "Start SENTINEL-X.bat" prepare || exit /b 1
       - name: The service answers
         shell: pwsh
         run: |

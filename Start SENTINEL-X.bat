@@ -1,6 +1,7 @@
 @echo off
 rem Only setup may read the keyboard, so every other step gets "<nul".
-rem Prepares and starts SENTINEL-X on this computer. "prepare" stops before starting (used by CI).
+rem Prepares and starts SENTINEL-X on this computer. CI uses "prepare", which stops before starting,
+rem and SENTINEL_SETUP_ARGS, which answers the setup questions.
 setlocal
 title SENTINEL-X
 cd /d "%~dp0"
@@ -29,7 +30,7 @@ call npm run --silent build <nul >"%TEMP%\sentinel-build.log" 2>&1 || (type "%TE
 cd ..\backend
 echo Preparing the service.
 %UV% sync --quiet --locked --no-dev <nul || goto failed
-%UV% run --no-sync python -m sentinel setup || goto failed
+%UV% run --no-sync python -m sentinel setup %SENTINEL_SETUP_ARGS% || goto failed
 if /i "%~1"=="prepare" exit /b 0
 
 echo.
