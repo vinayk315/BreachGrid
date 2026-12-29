@@ -10,9 +10,9 @@ from pydantic import ValidationError
 from sqlalchemy.exc import OperationalError
 
 from sentinel.identity.access import public
-from sentinel.identity.rules import AttemptLimiter
 from sentinel.platform.clock import new_id
 from sentinel.platform.database import MIGRATIONS, Database
+from sentinel.platform.limits import AttemptLimiter
 from sentinel.platform.logs import JsonFormatter
 from sentinel.platform.settings import Settings
 

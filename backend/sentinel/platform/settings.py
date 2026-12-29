@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     allowed_hosts: list[str] = ["127.0.0.1", "localhost"]
     behind_tls: bool = False
     trusted_proxy: str = ""
+    metrics_port: int = Field(default=0, ge=0, le=65535)  # 0 turns metrics off
     web_dir: Path = REPOSITORY / "frontend" / "dist"
 
     @property

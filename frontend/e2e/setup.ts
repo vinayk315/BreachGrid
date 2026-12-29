@@ -4,14 +4,12 @@ const backend = { cwd: '../backend' }
 
 /** Creates a database with one administrator and starts the real service on it. */
 export default async function setup() {
-  const output = execFileSync(
+  process.env.SENTINEL_NEW_PASSWORD = process.env.E2E_PASSWORD = 'browser tests at noon'
+  execFileSync(
     'uv',
     ['run', 'sentinel', 'setup', '--email', 'admin@example.com', '--name', 'Demo Admin'],
-    { ...backend, encoding: 'utf8' },
+    backend,
   )
-  const password = /Password:\s+(\S+)/.exec(output)?.[1]
-  if (!password) throw new Error('setup did not print a password')
-  process.env.E2E_PASSWORD = password
 
   const service = spawn('uv', ['run', '--no-sync', 'python', '-m', 'sentinel', 'serve'], {
     ...backend,

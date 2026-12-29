@@ -76,12 +76,22 @@ include_external_packages = true
 [[tool.importlinter.contracts]]
 name = "Shared platform code does not depend on modules"
 type = "layers"
-layers = ["sentinel.cli", "sentinel.main", "sentinel.identity", "sentinel.audit", "sentinel.platform"]
+layers = [
+    "sentinel.cli",
+    "sentinel.main",
+    "sentinel.demo",
+    "sentinel.live",
+    "sentinel.alerts",
+    "sentinel.twin",
+    "sentinel.identity",
+    "sentinel.audit",
+    "sentinel.platform",
+]
 
 [[tool.importlinter.contracts]]
 name = "Business rules do not depend on the web framework or the database"
 type = "forbidden"
-source_modules = ["sentinel.identity.rules", "sentinel.audit.rules"]
+source_modules = ["sentinel.identity.rules", "sentinel.audit.rules", "sentinel.twin.rules", "sentinel.alerts.rules"]
 forbidden_modules = ["fastapi", "starlette", "sqlalchemy"]
 
 [[tool.importlinter.contracts]]
@@ -95,3 +105,15 @@ name = "Only the identity module touches identity tables"
 type = "protected"
 protected_modules = ["sentinel.identity.tables"]
 allowed_importers = ["sentinel.identity"]
+
+[[tool.importlinter.contracts]]
+name = "Only the twin module touches building tables"
+type = "protected"
+protected_modules = ["sentinel.twin.tables"]
+allowed_importers = ["sentinel.twin"]
+
+[[tool.importlinter.contracts]]
+name = "Only the alerts module touches alert tables"
+type = "protected"
+protected_modules = ["sentinel.alerts.tables"]
+allowed_importers = ["sentinel.alerts"]

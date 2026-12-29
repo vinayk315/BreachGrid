@@ -3,6 +3,7 @@
 import pytest
 from fastapi.routing import APIRoute
 
+from sentinel.alerts.routes import from_source
 from sentinel.identity.access import public, signed_in
 from sentinel.identity.rules import GRANTS, Permission, Role, allowed
 
@@ -13,6 +14,14 @@ EXPECTED = {
     ("GET", "/api/v1/session"): EVERYONE,
     ("DELETE", "/api/v1/session"): EVERYONE,
     ("GET", "/api/v1/audit"): {Role.ADMIN},
+    ("GET", "/api/v1/state"): EVERYONE,
+    ("GET", "/api/v1/stream"): EVERYONE,
+    ("GET", "/api/v1/alerts"): EVERYONE,
+    ("GET", "/api/v1/alerts/{id}"): EVERYONE,
+    ("PATCH", "/api/v1/alerts/{id}"): {Role.ANALYST, Role.ADMIN},
+    ("PATCH", "/api/v1/assets/{id}"): {Role.ADMIN},
+    ("POST", "/api/v1/demo"): {Role.ADMIN},
+    ("POST", "/api/v1/ingest/alerts"): "source",
     ("GET", "/health/live"): "public",
     ("GET", "/health/ready"): "public",
 }
@@ -44,24 +53,34 @@ def test_every_route_is_in_the_matrix(app):
 def test_every_route_declares_its_access(app):
     for key, route in api_routes(app).items():
         calls = set(dependencies(route.dependant))
-        expected = public if EXPECTED[key] == "public" else signed_in
+        expected = {"public": public, "source": from_source}.get(str(EXPECTED[key]), signed_in)
         assert expected in calls, f"{key} has no access rule"
 
 
-PROTECTED = [key for key, access in EXPECTED.items() if access != "public"]
+PROTECTED = [key for key, access in EXPECTED.items() if isinstance(access, set)]
+ANY_ID = "019b0000-0000-7000-8000-000000000099"
+
+
+def call(client, method, path, **options):
+    # An unknown cursor makes the stream answer once and end.
+    body = {"version": 1, "note": "x", "owner": "x"} if method == "PATCH" else None
+    return client.request(
+        method, path.replace("{id}", ANY_ID), json=body, params={"after": "unknown"}, **options
+    )
 
 
 @pytest.mark.parametrize(("method", "path"), PROTECTED)
 def test_protected_routes_need_a_session(client, method, path):
-    assert client.request(method, path).status_code == 401
+    assert call(client, method, path).status_code == 401
 
 
 @pytest.mark.parametrize("role", Role)
 @pytest.mark.parametrize(("method", "path"), PROTECTED)
 def test_role_and_route_matrix(client, sign_in, role, method, path):
     csrf = sign_in(role)
-    status = client.request(method, path, headers={"X-CSRF-Token": csrf}).status_code
+    status = call(client, method, path, headers={"X-CSRF-Token": csrf}).status_code
     assert (status != 403) == (role in EXPECTED[method, path])
+    assert status not in {401, 500}
 
 
 def test_grants_match_the_design():

@@ -14,15 +14,16 @@ from sentinel.identity.rules import (
     ABSOLUTE_LIMIT,
     IDLE_LIMIT,
     SEEN_RESOLUTION,
-    AttemptLimiter,
     Role,
     csrf_token,
+    password_problem,
     session_is_live,
     token_hash,
 )
 from sentinel.identity.tables import sessions, users
 from sentinel.platform.clock import from_text, new_id, now, to_text
 from sentinel.platform.database import Database
+from sentinel.platform.limits import AttemptLimiter
 
 
 @dataclass(frozen=True)
@@ -108,7 +109,8 @@ class Identity:
             audit.record(connection, row.id, "session.started", row.id, {"address": address})
         return Session(_user(current), token, moment + ABSOLUTE_LIMIT)
 
-    def find_session(self, token: str) -> Session | None:
+    def find_session(self, token: str, active: bool = True) -> Session | None:
+        """The live session. With active=False, looking it up does not count as activity."""
         moment = now()
         key = sessions.c.token_hash == token_hash(token)
         with self._database.read() as connection:
@@ -122,7 +124,7 @@ class Identity:
         last_seen, expires = from_text(row.last_seen_at), from_text(row.expires_at)
         if not session_is_live(moment, last_seen, expires):
             return None
-        if moment - last_seen >= SEEN_RESOLUTION:
+        if active and moment - last_seen >= SEEN_RESOLUTION:
             with self._database.write() as connection:
                 connection.execute(update(sessions).where(key).values(last_seen_at=to_text(moment)))
         return Session(_user(row), token, expires)
@@ -138,15 +140,14 @@ class Identity:
         with self._database.read() as connection:
             return [_user(row) for row in connection.execute(select(users).order_by(users.c.email))]
 
-    def add_user(self, email: str, name: str, role: Role) -> str:
-        """Create a user and return the generated password. It is not stored and cannot be shown again."""
+    def add_user(self, email: str, name: str, role: Role, password: str) -> None:
         account = email.strip().lower()
         local, _, domain = account.partition("@")
         if not local or not domain or len(account) > 254 or any(c.isspace() for c in account):
             raise UserError(f"{email!r} is not an email address")
         if not name.strip():
             raise UserError("a name is required")
-        password = secrets.token_urlsafe(18)
+        _check_password(password, account)
         user_id = new_id()
         with self._database.write() as connection:
             if connection.execute(select(users.c.id).where(users.c.email == account)).first():
@@ -161,10 +162,9 @@ class Identity:
                 )
             )
             audit.record(connection, "system", "user.created", user_id, {"role": role.value})
-        return password
 
-    def reset_password(self, email: str) -> str:
-        password = secrets.token_urlsafe(18)
+    def reset_password(self, email: str, password: str) -> None:
+        _check_password(password, email)
         with self._database.write() as connection:
             user_id = _require_user(connection, email)
             connection.execute(
@@ -172,7 +172,6 @@ class Identity:
             )
             connection.execute(delete(sessions).where(sessions.c.user_id == user_id))
             audit.record(connection, "system", "user.password_reset", user_id)
-        return password
 
     def set_disabled(self, email: str, disabled: bool) -> None:
         with self._database.write() as connection:
@@ -194,6 +193,15 @@ class Identity:
                 return False
 
 
+def find_user(connection: Connection, user_id: str) -> User | None:
+    row = connection.execute(select(users).where(users.c.id == user_id)).one_or_none()
+    return _user(row) if row else None
+
+
+def people(connection: Connection) -> list[User]:
+    return [_user(row) for row in connection.execute(select(users).order_by(users.c.name))]
+
+
 def _user(row: object) -> User:
     values = row._mapping  # type: ignore[attr-defined]
     return User(
@@ -203,6 +211,12 @@ def _user(row: object) -> User:
         role=Role(values["role"]),
         disabled=values["disabled_at"] is not None,
     )
+
+
+def _check_password(password: str, email: str) -> None:
+    problem = password_problem(password, email)
+    if problem:
+        raise UserError(f"that password is too easy to guess: {problem}")
 
 
 def _require_user(connection: Connection, email: str) -> str:

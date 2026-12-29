@@ -58,8 +58,10 @@ jobs:
         shell: cmd
         run: |
           set "SENTINEL_SETUP_ARGS=--email ci@example.com --name CI"
+          set "SENTINEL_NEW_PASSWORD=windows start check"
           call "Start SENTINEL-X.bat" prepare || exit /b 1
           set "SENTINEL_SETUP_ARGS="
+          set "SENTINEL_NEW_PASSWORD="
           call "Start SENTINEL-X.bat" prepare || exit /b 1
       - name: The service answers
         shell: pwsh

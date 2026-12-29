@@ -38,6 +38,15 @@ def recent(connection: Connection, limit: int, before: int | None = None) -> lis
     return [Entry(**row._mapping) for row in connection.execute(query)]
 
 
+def history(connection: Connection, subject: str, leave_out: str, limit: int = 100) -> list[Entry]:
+    """What happened to one thing, newest first, without the given noisy action."""
+    query = select(audit_log).where(audit_log.c.subject == subject, audit_log.c.action != leave_out)
+    return [
+        Entry(**row._mapping)
+        for row in connection.execute(query.order_by(audit_log.c.seq.desc()).limit(limit))
+    ]
+
+
 def verify(connection: Connection) -> int | None:
     rows = connection.execute(select(audit_log).order_by(audit_log.c.seq))
     return first_broken(Entry(**row._mapping) for row in rows)

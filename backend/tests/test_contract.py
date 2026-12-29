@@ -7,27 +7,19 @@ import yaml
 from fastapi.routing import APIRoute
 from jsonschema import Draft202012Validator, FormatChecker
 
+from sentinel.alerts.rules import Severity, Status
 from sentinel.identity.rules import Role
+from sentinel.platform.limits import AttemptLimiter
 from tests.test_permissions import api_routes
 from tests.test_platform import SCHEMA
 
 CONTRACT = yaml.safe_load((SCHEMA.parent / "openapi.yaml").read_text(encoding="utf-8"))
 METHODS = {"get", "post", "put", "patch", "delete"}
 
-# In the contract but built in M1. Remove a line when its route is added.
-PLANNED = {
-    ("GET", "/state"),
-    ("GET", "/stream"),
-    ("PATCH", "/assets/{id}"),
-    ("GET", "/alerts"),
-    ("GET", "/alerts/{id}"),
-    ("PATCH", "/alerts/{id}"),
-    ("POST", "/ingest/alerts"),
-}
-
 
 def check(response) -> None:
     path = re.sub(r"^/api/v1", "", response.request.url.path)
+    path = re.sub(r"[0-9a-f]{8}-[0-9a-f-]{27}", "{id}", path)
     documented = CONTRACT["paths"][path][response.request.method.lower()]["responses"]
     definition = documented[str(response.status_code)]
     if "$ref" in definition:
@@ -55,8 +47,7 @@ def test_routes_and_contract_agree(app):
         for method in item
         if method in METHODS
     }
-    assert built | PLANNED == contract
-    assert not built & PLANNED
+    assert built == contract
 
 
 def test_session_responses(client, passwords):
@@ -85,6 +76,37 @@ def test_audit_is_refused_for_other_roles(client, sign_in):
     check(response)
 
 
-@pytest.mark.parametrize("name", ["Role"])
-def test_enums_match_the_contract(name):
-    assert CONTRACT["components"]["schemas"][name]["enum"] == [role.value for role in Role]
+@pytest.mark.parametrize(("name", "values"), [("Role", Role), ("Status", Status), ("Severity", Severity)])
+def test_enums_match_the_contract(name, values):
+    assert CONTRACT["components"]["schemas"][name]["enum"] == [value.value for value in values]
+
+
+def test_building_and_alert_responses(client, sign_in, office, send):
+    headers = {"X-CSRF-Token": sign_in(Role.ADMIN)}
+    check(send())
+    check(send(host="nowhere"))
+    check(send(title=""))
+    check(client.post("/api/v1/ingest/alerts", json={}))
+    state = client.get("/api/v1/state")
+    check(state)
+    alert, asset = state.json()["alerts"][0], state.json()["assets"][0]
+    url, version = f"/api/v1/alerts/{alert['id']}", {"version": alert["version"]}
+    check(client.get("/api/v1/alerts", params={"limit": 1}))
+    check(client.get("/api/v1/alerts", params={"limit": 0}))
+    check(client.patch(url, json={**version, "status": "resolved", "note": "x"}, headers=headers))
+    check(client.patch(url, json={**version, "status": "acknowledged"}, headers=headers))
+    check(client.patch(url, json=version, headers=headers))
+    check(client.get(url))
+    check(client.get("/api/v1/alerts/019b0000-0000-7000-8000-000000000099"))
+    url = f"/api/v1/assets/{asset['id']}"
+    check(client.patch(url, json={"version": 1, "owner": "Team"}, headers=headers))
+    check(client.patch(url, json={"version": 1, "owner": "Team"}, headers=headers))
+    check(client.patch(url, json={"version": 2}, headers=headers))
+
+
+def test_too_many_alerts_from_one_source(app, client, office, send):
+    app.state.intake_limit = AttemptLimiter(limit=1, window=60)
+    assert send().status_code == 202
+    response = send()
+    assert response.status_code == 429
+    check(response)

@@ -124,7 +124,8 @@ def test_disabling_a_user_ends_their_session(client, sign_in, identity, password
 
 def test_password_reset_ends_sessions_and_old_password(client, sign_in, identity, passwords):
     sign_in()
-    new = identity.reset_password("analyst@example.com")
+    new = "another long sentence"
+    identity.reset_password("analyst@example.com", new)
     assert client.get(URL).status_code == 401
     assert attempt(client, password=passwords[Role.ANALYST]).status_code == 401
     assert attempt(client, password=new).status_code == 200

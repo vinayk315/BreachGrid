@@ -1,5 +1,6 @@
 """Database access. Every connection enforces the rules that contracts/schema.sql relies on."""
 
+import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -49,6 +50,18 @@ class Database:
             connection.execute(text("SELECT 1"))
             current = MigrationContext.configure(connection).get_current_revision()
         return current == ScriptDirectory.from_config(_alembic_config()).get_current_head()
+
+    def backup(self, target: Path) -> None:
+        """A complete copy, safe to take while the service runs."""
+        source = sqlite3.connect(self.path)
+        copy = sqlite3.connect(target)
+        try:
+            source.backup(copy)
+            if copy.execute("PRAGMA integrity_check").fetchone() != ("ok",):
+                raise RuntimeError("the copy is damaged")
+        finally:
+            copy.close()
+            source.close()
 
     def close(self) -> None:
         self.engine.dispose()

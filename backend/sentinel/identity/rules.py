@@ -1,11 +1,7 @@
-"""Who may do what, how long a session lasts, and when to stop password guessing."""
+"""Who may do what, and how long a session lasts."""
 
 import hashlib
 import hmac
-import threading
-import time
-from collections import defaultdict
-from collections.abc import Callable
 from datetime import datetime, timedelta
 from enum import StrEnum
 
@@ -45,6 +41,22 @@ def session_is_live(now: datetime, last_seen_at: datetime, expires_at: datetime)
     return now < expires_at and now - last_seen_at < IDLE_LIMIT
 
 
+def password_problem(password: str, email: str) -> str | None:
+    """Why a new password is too easy to guess, or None. Length matters more than symbols."""
+    if len(password) < 12:
+        return "use at least 12 characters"
+    if len(password) > 256:
+        return "use at most 256 characters"
+    if len(set(password.lower())) < 5:
+        return "use more different characters"
+    account = email.partition("@")[0].strip().lower()
+    if len(account) >= 4 and account in password.lower():
+        return "leave your email address out of it"
+    if any(word in password.lower() for word in ("password", "sentinel", "qwerty", "123456")):
+        return "leave out words and number runs that attackers try first"
+    return None
+
+
 def token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
@@ -52,35 +64,3 @@ def token_hash(token: str) -> str:
 def csrf_token(session_token: str) -> str:
     """Tied to one session, and cannot be turned back into the session token."""
     return hmac.new(session_token.encode(), b"sentinel-csrf", hashlib.sha256).hexdigest()
-
-
-class AttemptLimiter:
-    """Allows a number of attempts per key within a sliding window."""
-
-    def __init__(self, limit: int, window: float, clock: Callable[[], float] = time.monotonic) -> None:
-        self._limit = limit
-        self._window = window
-        self._clock = clock
-        self._attempts: defaultdict[str, list[float]] = defaultdict(list)
-        self._lock = threading.Lock()
-
-    def take(self, key: str) -> int:
-        """Count one attempt. Returns 0 when allowed, otherwise the seconds to wait."""
-        with self._lock:
-            now = self._clock()
-            if len(self._attempts) > 10_000:
-                self._forget_expired(now)
-            recent = [at for at in self._attempts[key] if now - at < self._window]
-            self._attempts[key] = recent
-            if len(recent) >= self._limit:
-                return max(1, int(recent[0] + self._window - now) + 1)
-            recent.append(now)
-            return 0
-
-    def reset(self, key: str) -> None:
-        with self._lock:
-            self._attempts.pop(key, None)
-
-    def _forget_expired(self, now: float) -> None:
-        for key in [k for k, times in self._attempts.items() if not times or now - times[-1] >= self._window]:
-            del self._attempts[key]

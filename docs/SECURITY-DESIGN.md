@@ -102,5 +102,5 @@ covers the same problem.
 
 ## Secure defaults
 
-The first administrator password is generated once at setup, and there is no default account. The service listens on
+The first administrator chooses a password at setup. It is never shown, and there is no default account. The service listens on
 127.0.0.1 until TLS is configured. Debug mode refuses to start on a public address.

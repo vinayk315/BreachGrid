@@ -36,7 +36,7 @@ Version 0.1 does one job properly:
 You need [Python](https://www.python.org/downloads/) 3.12 or newer and [Node.js](https://nodejs.org/) 22 or newer.
 
 **Windows:** double-click `Start SENTINEL-X.bat`. The first start takes a few minutes, asks for your email and name,
-and shows your password **once**.
+and lets you choose a password.
 
 **Linux and macOS,** with [uv](https://docs.astral.sh/uv/) installed:
 

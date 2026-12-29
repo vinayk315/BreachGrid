@@ -1,17 +1,23 @@
 """Command line: first setup, running the service, and user management."""
 
 import argparse
+import getpass
+import os
 import sys
+from pathlib import Path
 
 import uvicorn
 from pydantic import ValidationError
 
+from sentinel.alerts.service import Alerts, SourceError
 from sentinel.audit import service as audit
 from sentinel.identity.rules import Role
 from sentinel.identity.service import Identity, UserError
 from sentinel.main import create_app
 from sentinel.platform.database import Database
+from sentinel.platform.events import EventBus
 from sentinel.platform.logs import configure_logging
+from sentinel.platform.metrics import serve_metrics
 from sentinel.platform.settings import Settings
 
 
@@ -34,11 +40,14 @@ def main(arguments: list[str] | None = None) -> int:
             print("The database is missing or out of date. Run: sentinel setup", file=sys.stderr)
             return 1
         return _run(options, database)
-    except UserError as error:
+    except (UserError, SourceError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
     except EOFError:
-        print("Nobody is here to answer. Pass --email and --name.", file=sys.stderr)
+        print(
+            "Nobody is here to answer. Pass --email and --name, and set SENTINEL_NEW_PASSWORD.",
+            file=sys.stderr,
+        )
         return 1
     finally:
         database.close()
@@ -53,17 +62,36 @@ def _run(options: argparse.Namespace, database: Database) -> int:
                 return 0
             email = options.email or input("Your email: ")
             name = options.name or input("Your name: ")
-            _show_password(email, identity.add_user(email, name, Role.ADMIN))
+            identity.add_user(email, name, Role.ADMIN, _new_password())
+            print(f"Done. Sign in as {email.strip().lower()}.")
         case "add-user":
-            _show_password(options.email, identity.add_user(options.email, options.name, Role(options.role)))
+            identity.add_user(options.email, options.name, Role(options.role), _new_password())
+            print("Done.")
         case "reset-password":
-            _show_password(options.email, identity.reset_password(options.email))
+            identity.reset_password(options.email, _new_password())
+            print("Done. Their open sessions have ended.")
         case "disable-user" | "enable-user":
             identity.set_disabled(options.email, options.command == "disable-user")
             print("Done.")
         case "list-users":
             for user in identity.list_users():
                 print(f"{user.email:<40} {user.role:<8} {'disabled' if user.disabled else 'active'}")
+        case "add-source":
+            _, key = Alerts(database, EventBus()).add_source(options.name)
+            print(f"\n  Source:  {options.name}\n  Key:     {key}\n")
+            print("Save this key now. It is not stored and cannot be shown again.")
+        case "list-sources":
+            for source in Alerts(database, EventBus()).list_sources():
+                print(f"{source.name:<40} {'disabled' if source.disabled else 'active'}")
+        case "disable-source":
+            Alerts(database, EventBus()).disable_source(options.name)
+            print("Done.")
+        case "backup":
+            target = Path(options.to)
+            if target.exists():
+                raise UserError(f"{target} already exists")
+            database.backup(target)
+            print(f"Saved to {target}. To restore, stop the service and put this file at {database.path}.")
         case "verify-audit":
             with database.read() as connection:
                 broken = audit.verify(connection)
@@ -83,23 +111,34 @@ def _serve(settings: Settings) -> int:
         return 1
     configure_logging()
     print(f"SENTINEL-X is running at http://{settings.host}:{settings.port}  (press Ctrl+C to stop)")
+    app = create_app(settings)
+    if settings.metrics_port:
+        serve_metrics(app.state.metrics, settings.metrics_port)
     uvicorn.run(
-        create_app(settings),
+        app,
         host=settings.host,
         port=settings.port,
         workers=1,
         access_log=False,
         log_config=None,
         server_header=False,
+        timeout_graceful_shutdown=2,  # open streams would otherwise keep the process alive
         proxy_headers=bool(settings.trusted_proxy),
         forwarded_allow_ips=settings.trusted_proxy or None,
     )
     return 0
 
 
-def _show_password(email: str, password: str) -> None:
-    print(f"\n  Email:     {email.strip().lower()}\n  Password:  [REDACTED]\n")
-    print("A new password was generated. Share credentials through a secure channel and rotate if exposed.")
+def _new_password() -> str:
+    """Asks for a password without showing it. SENTINEL_NEW_PASSWORD answers for scripts."""
+    prepared = os.environ.get("SENTINEL_NEW_PASSWORD")
+    if prepared:
+        return prepared
+    print("Choose a password of at least 12 characters. A short sentence works well. It stays hidden.")
+    password = getpass.getpass("Password: ")
+    if getpass.getpass("Type it again: ") != password:
+        raise UserError("the two passwords are different")
+    return password
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -108,6 +147,13 @@ def _parser() -> argparse.ArgumentParser:
     commands.add_parser("serve", help="run the service")
     commands.add_parser("list-users", help="show all users")
     commands.add_parser("verify-audit", help="check the audit log for changes")
+    commands.add_parser("list-sources", help="show all alert sources")
+    for name, text in (
+        ("add-source", "allow a system to send alerts, and show its key once"),
+        ("disable-source", "refuse alerts from a source"),
+    ):
+        commands.add_parser(name, help=text).add_argument("--name", required=True)
+    commands.add_parser("backup", help="save a copy of the database").add_argument("--to", required=True)
     for name, text in (
         ("setup", "create or update the database and the first administrator"),
         ("add-user", "add a user"),

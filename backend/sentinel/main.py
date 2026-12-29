@@ -1,51 +1,86 @@
 """Builds the application from its modules."""
 
+import asyncio
 import json
+import logging
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
-from datetime import datetime
-from typing import Annotated, Any
+from contextlib import asynccontextmanager, suppress
+from typing import Annotated
 
 from fastapi import Depends, FastAPI, Query, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.staticfiles import StaticFiles
 
+from sentinel.alerts import routes as alert_routes
+from sentinel.alerts.schemas import AuditEntryOut
+from sentinel.alerts.service import Alerts
 from sentinel.audit import service as audit
+from sentinel.demo import Demo
+from sentinel.demo import router as demo_router
 from sentinel.identity import routes as identity_routes
 from sentinel.identity.access import public, requires
 from sentinel.identity.rules import Permission
 from sentinel.identity.service import Identity
+from sentinel.live import routes as live_routes
 from sentinel.platform import problems
+from sentinel.platform.clock import from_text
 from sentinel.platform.database import Database
+from sentinel.platform.events import EventBus
+from sentinel.platform.limits import AttemptLimiter
+from sentinel.platform.metrics import Metrics
 from sentinel.platform.middleware import RequestGuard
 from sentinel.platform.settings import Settings
+from sentinel.twin import routes as twin_routes
+from sentinel.twin.service import Twin
+
+log = logging.getLogger("sentinel.main")
 
 
-class AuditEntryOut(BaseModel):
-    seq: int
-    at: datetime
-    actor: str
-    action: str
-    subject: str
-    detail: dict[str, Any]
+async def keep_clean(alerts: Alerts, stopping: asyncio.Event) -> None:
+    while not stopping.is_set():
+        try:
+            await run_in_threadpool(alerts.clean_up)
+        except SQLAlchemyError:
+            log.exception("clean-up failed and will be tried again in an hour")
+        with suppress(TimeoutError):
+            await asyncio.wait_for(stopping.wait(), 60 * 60)
 
 
 def create_app(settings: Settings, identity: Identity | None = None) -> FastAPI:
     database = Database(settings.database_path)
+    bus = EventBus()
+    alerts = Alerts(database, bus)
+    demo = Demo(database, bus, alerts)
+    metrics = Metrics()
+    metrics.gauge("open_streams", lambda: bus.listeners)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        stopping = asyncio.Event()
+        cleaning = asyncio.create_task(keep_clean(alerts, stopping))
         yield
+        stopping.set()
+        await cleaning
+        await run_in_threadpool(demo.stop)
         database.close()
 
     # The contract in contracts/openapi.yaml is the documentation, so the generated pages are off.
     app = FastAPI(title="SENTINEL-X", openapi_url=None, lifespan=lifespan)
     app.state.identity = identity or Identity(database)
+    app.state.database = database
+    app.state.bus = bus
+    app.state.alerts = alerts
+    app.state.twin = Twin(database, bus)
+    app.state.demo = demo
+    app.state.metrics = metrics
+    app.state.intake_limit = AttemptLimiter(limit=3000, window=10)  # per source: three times the Q3 burst
     problems.install(app)
-    app.include_router(identity_routes.router)
+    for module in (identity_routes, live_routes, twin_routes, alert_routes):
+        app.include_router(module.router)
+    app.include_router(demo_router)
 
     @app.get("/api/v1/audit", dependencies=[Depends(requires(Permission.READ_AUDIT))])
     def list_audit(
@@ -56,7 +91,7 @@ def create_app(settings: Settings, identity: Identity | None = None) -> FastAPI:
         return [
             AuditEntryOut(
                 seq=entry.seq,
-                at=datetime.fromisoformat(entry.at),
+                at=from_text(entry.at),
                 actor=entry.actor,
                 action=entry.action,
                 subject=entry.subject,

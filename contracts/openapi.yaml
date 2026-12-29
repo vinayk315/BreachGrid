@@ -15,6 +15,7 @@ tags:
   - {name: assets}
   - {name: alerts}
   - {name: ingest}
+  - {name: demo}
   - {name: audit}
 
 paths:
@@ -205,6 +206,19 @@ paths:
         '429': {$ref: '#/components/responses/TooMany'}
         '503': {$ref: '#/components/responses/Problem'}
 
+  /demo:
+    post:
+      tags: [demo]
+      operationId: playDemo
+      summary: Load the sample office and play a simulated intrusion (admin)
+      description: 409 means a demo is already playing, or this installation has a real building.
+      parameters: [{$ref: '#/components/parameters/Csrf'}]
+      responses:
+        '202': {description: Started}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+
   /audit:
     get:
       tags: [audit]
@@ -326,12 +340,13 @@ components:
         evidence: {type: object, additionalProperties: true, description: Up to 16 KB of JSON}
     State:
       type: object
-      required: [cursor, spaces, assets, alerts]
+      required: [cursor, spaces, assets, alerts, people]
       properties:
         cursor: {type: string}
         spaces: {type: array, items: {$ref: '#/components/schemas/Space'}}
         assets: {type: array, items: {$ref: '#/components/schemas/Asset'}}
         alerts: {type: array, description: Active alerts only, items: {$ref: '#/components/schemas/Alert'}}
+        people: {type: array, description: Names for assignees and history, items: {$ref: '#/components/schemas/User'}}
     AuditEntry:
       type: object
       required: [seq, at, actor, action, subject, detail]

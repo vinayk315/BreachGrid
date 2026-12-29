@@ -1,3 +1,4 @@
+import itertools
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -6,6 +7,7 @@ from argon2 import PasswordHasher
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from sentinel.demo import load_sample_office
 from sentinel.identity.rules import Role
 from sentinel.identity.service import Identity
 from sentinel.main import create_app
@@ -49,7 +51,10 @@ def client(app: FastAPI) -> Iterator[TestClient]:
 
 @pytest.fixture
 def passwords(identity: Identity) -> dict[Role, str]:
-    return {role: identity.add_user(f"{role}@example.com", role.title(), role) for role in Role}
+    chosen = {role: f"correct horse {number} staple" for number, role in enumerate(Role)}
+    for role, password in chosen.items():
+        identity.add_user(f"{role}@example.com", role.title(), role, password)
+    return chosen
 
 
 @pytest.fixture
@@ -64,3 +69,35 @@ def sign_in(client: TestClient, passwords: dict[Role, str]):
         return response.json()["csrf_token"]
 
     return _sign_in
+
+
+@pytest.fixture
+def office(database: Database) -> None:
+    with database.write() as connection:
+        load_sample_office(connection)
+
+
+@pytest.fixture
+def source_key(app: FastAPI) -> str:
+    return app.state.alerts.add_source("Test source")[1]
+
+
+@pytest.fixture
+def send(client: TestClient, source_key: str):
+    """Sends one alert. Each call is a new delivery unless external_id says otherwise."""
+    numbers = itertools.count()
+
+    def _send(key: str | None = None, **fields):
+        body = {
+            "external_id": f"delivery-{next(numbers)}",
+            "host": "srv-files-01",
+            "rule": "login-guessing",
+            "title": "Repeated failed logins",
+            "severity": "medium",
+            "occurred_at": "2026-01-02T03:04:05Z",
+            **fields,
+        }
+        headers = {"Authorization": f"Bearer {source_key if key is None else key}"}
+        return client.post("/api/v1/ingest/alerts", json=body, headers=headers)
+
+    return _send
