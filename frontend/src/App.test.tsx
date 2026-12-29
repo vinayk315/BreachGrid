@@ -22,7 +22,7 @@ beforeEach(() => {
   requests.length = 0
   server = {
     'GET /session': () => new Response(null, { status: 401 }),
-    'GET /state': () => Response.json({ cursor: 'a-0', spaces: [], assets: [], alerts: [], people: [] }),
+    'GET /state': () => Response.json({ cursor: 'a-0', spaces: [], assets: [], alerts: [], incidents: [], people: [] }),
   }
   vi.stubGlobal('EventSource', SilentStream)
   vi.stubGlobal('fetch', async (request: Request) => {

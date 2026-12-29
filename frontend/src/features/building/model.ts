@@ -26,6 +26,7 @@ export interface Room {
 }
 
 export interface Building {
+  id: string
   name: string
   floors: Space[]
   rooms: Room[]
@@ -54,17 +55,17 @@ export function describeBuilding(state: State): Building | null {
         return { space, floor, devices: inside, alerts, severity: alerts[0]?.severity ?? null }
       }),
   )
-  return { name: root.name, floors, rooms, loose: devices.filter((device) => !device.asset.room_id) }
+  return { id: root.id, name: root.name, floors, rooms, loose: devices.filter((device) => !device.asset.room_id) }
 }
 
 export function roomOf(building: Building, assetId: string | null): Room | undefined {
   return building.rooms.find((room) => room.devices.some((device) => device.asset.id === assetId))
 }
 
-export type Selection = { type: 'alert' | 'room' | 'asset'; id: string } | null
+export type Selection = { type: 'alert' | 'room' | 'asset' | 'incident'; id: string } | null
 
 export function selectedRoom(building: Building, state: State, selection: Selection): Room | undefined {
-  if (!selection) return undefined
+  if (!selection || selection.type === 'incident') return undefined
   if (selection.type === 'room') return building.rooms.find((room) => room.space.id === selection.id)
   const asset =
     selection.type === 'asset'

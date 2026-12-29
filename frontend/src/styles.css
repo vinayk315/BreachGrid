@@ -657,3 +657,111 @@ th {
   border-color: currentColor;
   background: none;
 }
+
+.inline {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.inline > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Building editor */
+.editor {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.tools button,
+.editor .actions button {
+  height: 2.25rem;
+}
+
+.plan {
+  width: 100%;
+  max-height: 55dvh;
+  touch-action: none;
+}
+
+.plan text {
+  fill: var(--ink);
+  font-size: 0.6px;
+  pointer-events: none;
+  user-select: none;
+}
+
+.ground {
+  fill: var(--surface);
+  stroke: var(--control-line);
+  stroke-width: 0.05;
+}
+
+.area {
+  fill: #22304c;
+  stroke: #8798ba;
+  stroke-width: 0.06;
+  cursor: move;
+}
+
+[data-chosen='true'] .area {
+  stroke: var(--accent);
+  stroke-width: 0.1;
+}
+
+.corner {
+  fill: var(--accent);
+  cursor: nwse-resize;
+}
+
+.plan circle {
+  fill: #a9b8d4;
+  pointer-events: none;
+}
+
+.forms {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 1rem 2.5rem;
+}
+
+.forms label,
+.start label {
+  display: block;
+  margin: 0.625rem 0 0.25rem;
+}
+
+.forms .actions,
+.start > button {
+  margin-top: 1rem;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 0.75rem;
+}
+
+.start {
+  margin-top: 1.5rem;
+}
+
+pre {
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.75rem;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+input[type='file'] {
+  height: auto;
+  padding: 0.5rem;
+}

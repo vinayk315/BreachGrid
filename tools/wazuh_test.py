@@ -126,6 +126,8 @@ def main() -> int:
             cookie = response.getheader("Set-Cookie").split(";")[0].removeprefix(f"{COOKIE}=")
 
             def state() -> dict:
+                # Wazuh needs minutes to start, and an idle connection does not live that long.
+                connection = http.client.HTTPConnection("127.0.0.1", PORT, timeout=10)
                 connection.request("GET", "/api/v1/state", headers={"Cookie": f"{COOKIE}={cookie}"})
                 return json.loads(connection.getresponse().read())
 

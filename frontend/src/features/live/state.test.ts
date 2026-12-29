@@ -49,6 +49,7 @@ const EMPTY: State = {
   ],
   assets: [SERVER],
   alerts: [],
+  incidents: [],
   people: [],
 }
 
