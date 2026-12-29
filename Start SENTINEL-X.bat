@@ -1,4 +1,5 @@
 @echo off
+rem Only setup may read the keyboard, so every other step gets "<nul".
 rem Prepares and starts SENTINEL-X on this computer. "prepare" stops before starting (used by CI).
 setlocal
 title SENTINEL-X
@@ -11,8 +12,8 @@ set "UV=uv"
 where uv >nul 2>nul && goto have_uv
 set "PY=py"
 where py >nul 2>nul || set "PY=python"
-%PY% -c "import sys; sys.exit(sys.version_info < (3, 12))" >nul 2>nul || (echo Python 3.12 or newer is missing. Install it from https://www.python.org/downloads and start again.& goto failed)
-%PY% -m uv --version >nul 2>nul || %PY% -m pip install --quiet --user uv || goto failed
+%PY% -c "import sys; sys.exit(sys.version_info < (3, 12))" <nul >nul 2>nul || (echo Python 3.12 or newer is missing. Install it from https://www.python.org/downloads and start again.& goto failed)
+%PY% -m uv --version <nul >nul 2>nul || %PY% -m pip install --quiet --user uv <nul || goto failed
 set "UV=%PY% -m uv"
 :have_uv
 
@@ -27,7 +28,7 @@ call npm run --silent build <nul >"%TEMP%\sentinel-build.log" 2>&1 || (type "%TE
 
 cd ..\backend
 echo Preparing the service.
-%UV% sync --quiet --locked --no-dev || goto failed
+%UV% sync --quiet --locked --no-dev <nul || goto failed
 %UV% run --no-sync python -m sentinel setup || goto failed
 if /i "%~1"=="prepare" exit /b 0
 

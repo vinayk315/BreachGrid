@@ -37,6 +37,9 @@ def main(arguments: list[str] | None = None) -> int:
     except UserError as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
+    except EOFError:
+        print("Nobody is here to answer. Pass --email and --name.", file=sys.stderr)
+        return 1
     finally:
         database.close()
 

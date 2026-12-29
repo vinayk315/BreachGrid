@@ -36,6 +36,16 @@ def test_setup_asks_for_what_is_missing(run, monkeypatch):
     assert "none was added" in run("setup")[1], "a finished setup asks nothing"
 
 
+def test_setup_without_a_keyboard_explains_itself(run, monkeypatch):
+    def nobody(_):
+        raise EOFError
+
+    monkeypatch.setattr("builtins.input", nobody)
+    code, output = run("setup")
+    assert code == 1
+    assert "--email" in output
+
+
 def test_managing_users(run):
     run(*SETUP)
     email = ("--email", "sam@example.com")
