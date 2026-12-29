@@ -41,6 +41,8 @@ services:
 
 networks:
   inside: {internal: true} # the database cannot be reached from outside, and cannot call out
-  outside: {ipam: {config: [{subnet: 172.30.77.0/24}]}}
+  outside:
+    # Addresses are given out from the upper half, so none can take the fixed address of the proxy.
+    ipam: {config: [{subnet: 172.30.77.0/24, ip_range: 172.30.77.128/25}]}
 
 volumes: {db: {}, certificates: {}}
