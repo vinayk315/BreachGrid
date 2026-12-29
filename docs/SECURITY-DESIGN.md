@@ -48,6 +48,9 @@ usernames and commands that end up in alert text.
 | Vulnerable dependency | Lock files, audit in CI, automatic update requests | CI |
 | Secret in the repository | Secret scan before commit and in CI | CI |
 
+The per-account limit has a cost: someone who knows an email address can keep that account from signing in for
+15 minutes at a time. Existing sessions are not affected. Single sign-on in v1.0 removes this trade-off.
+
 The hash chain makes tampering **detectable**. It cannot stop someone who controls the whole server, which is
 why the daily hash is stored elsewhere.
 

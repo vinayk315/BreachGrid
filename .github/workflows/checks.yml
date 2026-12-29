@@ -1,0 +1,90 @@
+name: checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  backend:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.12", "3.14"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults: {run: {working-directory: backend}}
+    env: {UV_PYTHON: "${{ matrix.python }}"}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+      - run: uv run lint-imports
+      - run: uv run pytest --cov
+      - run: uv run python ../tools/check_contracts.py
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults: {run: {working-directory: frontend}}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with: {node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json}
+      - run: npm ci
+      - name: The generated API types match the contract
+        run: npm run api && git diff --exit-code src/shared/api/schema.d.ts
+      - run: npm run check
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+
+  windows-start:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with: {node-version: 22}
+      - name: First start on a computer without uv, then a second start
+        shell: cmd
+        run: |
+          (echo ci@example.com& echo CI)> "%TEMP%\answers.txt"
+          call "Start SENTINEL-X.bat" prepare < "%TEMP%\answers.txt" || exit /b 1
+          call "Start SENTINEL-X.bat" prepare < nul || exit /b 1
+      - name: The service answers
+        shell: pwsh
+        run: |
+          Start-Process -FilePath ".\Start SENTINEL-X.bat" -WindowStyle Hidden
+          foreach ($i in 1..60) {
+            Start-Sleep 1
+            try { $page = Invoke-WebRequest http://localhost:8400/ } catch { continue }
+            if ($page.Content -match 'SENTINEL-X') { exit 0 }
+          }
+          exit 1
+
+  supply-chain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: {fetch-depth: 0}
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+      - name: Known vulnerabilities in Python packages
+        working-directory: backend
+        run: |
+          uv export -q --locked --no-emit-project -o "$RUNNER_TEMP/requirements.txt"
+          uv run pip-audit --disable-pip --require-hashes -r "$RUNNER_TEMP/requirements.txt"
+      - name: Known vulnerabilities in web packages
+        working-directory: frontend
+        run: npm audit --audit-level=moderate
+      - name: Secrets in the whole history
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.28.0 git /repo --redact --no-banner

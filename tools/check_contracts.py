@@ -114,7 +114,7 @@ def slug(heading):
 def links():
     broken = []
     for f in ROOT.rglob("*.md"):
-        if "node_modules" in f.parts or ("archive" in f.parts and f.name != "README.md") or "frontend" in f.parts:
+        if {"node_modules", ".venv"} & set(f.parts) or ("archive" in f.parts and f.name != "README.md"):
             continue
         for link in re.findall(r"\]\(([^)]+)\)", f.read_text(encoding="utf-8")):
             if link.startswith("http"):
