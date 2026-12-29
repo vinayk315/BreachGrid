@@ -10,13 +10,13 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from sqlalchemy.exc import OperationalError
 
-from sentinel.identity.access import public
-from sentinel.main import create_app
-from sentinel.platform.clock import new_id
-from sentinel.platform.database import MIGRATIONS, Database
-from sentinel.platform.limits import AttemptLimiter
-from sentinel.platform.logs import JsonFormatter
-from sentinel.platform.settings import Settings
+from breachgrid.identity.access import public
+from breachgrid.main import create_app
+from breachgrid.platform.clock import new_id
+from breachgrid.platform.database import MIGRATIONS, Database
+from breachgrid.platform.limits import AttemptLimiter
+from breachgrid.platform.logs import JsonFormatter
+from breachgrid.platform.settings import Settings
 
 SCHEMA = MIGRATIONS.parents[1] / "contracts" / "schema.sql"
 
@@ -63,7 +63,7 @@ def test_not_ready_with_an_outdated_database(client, database):
 
 
 def test_a_missing_database_is_not_created_by_accident(tmp_path):
-    missing = Database(tmp_path / "sentinel.db")
+    missing = Database(tmp_path / "breachgrid.db")
     assert not missing.is_ready()
     assert not missing.path.exists()
 
@@ -134,7 +134,7 @@ def test_logs_are_json_without_secrets(client, sign_in, passwords, caplog):
     "unsafe",
     [
         {"host": "0.0.0.0"},
-        {"host": "sentinel.example"},
+        {"host": "breachgrid.example"},
         {"allowed_hosts": ["*"]},
         {"trusted_proxy": "*"},
     ],

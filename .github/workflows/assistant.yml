@@ -1,7 +1,7 @@
 name: assistant
 on:
   pull_request:
-    paths: [backend/sentinel/assistant/**, backend/tests/assistant_cases.py, tools/evaluate_assistant.py, .github/workflows/assistant.yml]
+    paths: [backend/breachgrid/assistant/**, backend/tests/assistant_cases.py, tools/evaluate_assistant.py, .github/workflows/assistant.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,4 +19,4 @@ jobs:
           docker run -d --name ollama -p 127.0.0.1:11434:11434 ollama/ollama
           docker exec ollama ollama pull qwen2.5:3b
       - run: uv run python ../tools/evaluate_assistant.py
-        env: {SENTINEL_AI_PROVIDER: ollama, PYTHONUNBUFFERED: "1"}
+        env: {BREACHGRID_AI_PROVIDER: ollama, PYTHONUNBUFFERED: "1"}

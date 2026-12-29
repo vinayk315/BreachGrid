@@ -7,10 +7,10 @@ It reads only. It cannot change an alert, a device or anything else.
 
 1. Install [Ollama](https://ollama.com/download).
 2. Download a model once: `ollama pull qwen2.5:3b` (about 2 GB).
-3. Start SENTINEL-X with one extra setting:
+3. Start BreachGrid with one extra setting:
 
-   - **Windows:** `set SENTINEL_AI_PROVIDER=ollama`, then `"Start SENTINEL-X.bat"` in the same window
-   - **Linux and macOS:** `SENTINEL_AI_PROVIDER=ollama uv run sentinel serve`
+   - **Windows:** `set BREACHGRID_AI_PROVIDER=ollama`, then `"Start BreachGrid.bat"` in the same window
+   - **Linux and macOS:** `BREACHGRID_AI_PROVIDER=ollama uv run breachgrid serve`
 
 Nothing leaves your computer. An answer takes from a few seconds to a minute, depending on the computer.
 
@@ -18,9 +18,9 @@ Nothing leaves your computer. An answer takes from a few seconds to a minute, de
 
 | Setting | Value |
 |---|---|
-| `SENTINEL_AI_PROVIDER` | `anthropic` |
-| `SENTINEL_AI_API_KEY` | Your key. It costs money to use |
-| `SENTINEL_AI_MODEL` | Optional, to choose another model |
+| `BREACHGRID_AI_PROVIDER` | `anthropic` |
+| `BREACHGRID_AI_API_KEY` | Your key. It costs money to use |
+| `BREACHGRID_AI_MODEL` | Optional, to choose another model |
 
 The details of an alert then leave your building. The panel shows where they go before you press the button. The hosted
 connection is tested against a stand-in server, and has not been used with a real key yet.
@@ -28,7 +28,7 @@ connection is tested against a stand-in server, and has not been used with a rea
 ## What the model receives
 
 The alert's title, severity, device, room, times, technique and evidence, and up to ten other active alerts. Names and email
-addresses of SENTINEL-X users are never added. **What the model was given** in the panel lists everything that was sent.
+addresses of BreachGrid users are never added. **What the model was given** in the panel lists everything that was sent.
 
 ## Why it can be trusted, and where it cannot
 

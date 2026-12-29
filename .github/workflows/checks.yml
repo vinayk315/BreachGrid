@@ -74,20 +74,20 @@ jobs:
       - name: First start on a computer without uv, then a second start
         shell: cmd
         run: |
-          set "SENTINEL_SETUP_ARGS=--email ci@example.com --name CI"
-          set "SENTINEL_NEW_PASSWORD=windows start check"
-          call "Start SENTINEL-X.bat" prepare || exit /b 1
-          set "SENTINEL_SETUP_ARGS="
-          set "SENTINEL_NEW_PASSWORD="
-          call "Start SENTINEL-X.bat" prepare || exit /b 1
+          set "BREACHGRID_SETUP_ARGS=--email ci@example.com --name CI"
+          set "BREACHGRID_NEW_PASSWORD=windows start check"
+          call "Start BreachGrid.bat" prepare || exit /b 1
+          set "BREACHGRID_SETUP_ARGS="
+          set "BREACHGRID_NEW_PASSWORD="
+          call "Start BreachGrid.bat" prepare || exit /b 1
       - name: The service answers
         shell: pwsh
         run: |
-          Start-Process -FilePath ".\Start SENTINEL-X.bat" -WindowStyle Hidden
+          Start-Process -FilePath ".\Start BreachGrid.bat" -WindowStyle Hidden
           foreach ($i in 1..60) {
             Start-Sleep 1
             try { $page = Invoke-WebRequest http://localhost:8400/ } catch { continue }
-            if ($page.Content -match 'SENTINEL-X') { exit 0 }
+            if ($page.Content -match 'BreachGrid') { exit 0 }
           }
           exit 1
 
@@ -96,15 +96,15 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - run: docker build -t sentinel-x .
+      - run: docker build -t breachgrid .
       - name: It refuses to start without HTTPS in front
-        run: "! docker run --rm sentinel-x"
+        run: "! docker run --rm breachgrid"
       - name: It starts and becomes healthy
         run: |
           docker volume create data
-          docker run --rm -v data:/data -e SENTINEL_BEHIND_TLS=true -e SENTINEL_NEW_PASSWORD="container check run" \
-            sentinel-x python -m sentinel setup --email ci@example.com --name CI
-          docker run -d --name app -v data:/data -e SENTINEL_BEHIND_TLS=true -p 127.0.0.1:8400:8400 sentinel-x
+          docker run --rm -v data:/data -e BREACHGRID_BEHIND_TLS=true -e BREACHGRID_NEW_PASSWORD="container check run" \
+            breachgrid python -m breachgrid setup --email ci@example.com --name CI
+          docker run -d --name app -v data:/data -e BREACHGRID_BEHIND_TLS=true -p 127.0.0.1:8400:8400 breachgrid
           for i in $(seq 30); do curl -sf http://localhost:8400/health/ready && exit 0; sleep 1; done
           docker logs app; exit 1
 

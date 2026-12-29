@@ -1,6 +1,6 @@
 import pytest
 
-from sentinel.identity.rules import Role
+from breachgrid.identity.rules import Role
 
 URL = "/api/v1/incidents"
 

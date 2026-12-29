@@ -8,7 +8,7 @@
 > Security operations should feel like exploring a place, not reading a report.
 
 An alert normally names a hostname or an IP address. Someone then has to work out where that machine is,
-who uses it and what else is nearby. SENTINEL-X answers the first question at a glance: **the room lights up.**
+who uses it and what else is nearby. BreachGrid answers the first question at a glance: **the room lights up.**
 
 ## Why the plan changed
 
@@ -37,7 +37,7 @@ that proves the idea and grows only when a real need appears.
 Everything in v0.1 serves these five steps. A feature that does not is out of scope.
 
 1. A source sends an alert.
-2. SENTINEL-X matches it to a device, and the device to a room.
+2. BreachGrid matches it to a device, and the device to a room.
 3. The room changes colour on every open screen.
 4. The analyst opens the room, sees the device and the evidence, and takes ownership.
 5. The analyst resolves it, and the room returns to normal.
@@ -112,7 +112,7 @@ timeline replay, reports, plugins. The archive holds the design thinking for eac
 
 ### Out of scope
 
-- **Automatic response.** SENTINEL-X does not isolate devices or change networks.
+- **Automatic response.** BreachGrid does not isolate devices or change networks.
 - **Tracking people.** No identity-linked occupancy, and no camera footage.
 - **Replacing a SIEM.** It receives alerts and does not store raw logs.
 

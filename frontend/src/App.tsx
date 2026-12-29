@@ -9,7 +9,7 @@ export function App() {
   if (error)
     return (
       <main className="message">
-        <h1>SENTINEL-X cannot be reached</h1>
+        <h1>BreachGrid cannot be reached</h1>
         <p role="alert">Check that the service is running, then try again.</p>
         <button type="button" className="primary" onClick={() => void refetch()}>
           Try again

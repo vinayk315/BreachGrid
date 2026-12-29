@@ -1,11 +1,11 @@
-# SENTINEL-X
+# BreachGrid
 
 **See where in the building a security alert is happening.**
 
 ![A simulated break-in: rooms light up as alerts arrive, and opening one flies to the room](docs/images/simulation.gif)
 
 A security alert usually names a hostname or an IP address. Someone then has to work out where that machine is.
-SENTINEL-X places every device in a 3D model of the building, so when an alert arrives, **the room lights up**.
+BreachGrid places every device in a 3D model of the building, so when an alert arrives, **the room lights up**.
 
 > [!NOTE]
 > **Status: working, and not yet reviewed for production.** The recording shows the running product playing its built-in
@@ -14,7 +14,7 @@ SENTINEL-X places every device in a 3D model of the building, so when an alert a
 ## What it does
 
 1. A source sends an alert.
-2. SENTINEL-X matches it to a device, and the device to a room.
+2. BreachGrid matches it to a device, and the device to a room.
 3. The room changes colour on every open screen, in under a second.
 4. An analyst opens the room, sees the evidence and takes ownership.
 5. The analyst resolves it, and the room returns to normal.
@@ -31,7 +31,7 @@ SENTINEL-X places every device in a 3D model of the building, so when an alert a
 
 You need [Python](https://www.python.org/downloads/) 3.12 or newer and [Node.js](https://nodejs.org/) 22 or newer.
 
-**Windows:** double-click `Start SENTINEL-X.bat`. The first start takes a few minutes, asks for your email and name,
+**Windows:** double-click `Start BreachGrid.bat`. The first start takes a few minutes, asks for your email and name,
 and lets you choose a password.
 
 **Linux and macOS,** with [uv](https://docs.astral.sh/uv/) installed:
@@ -39,8 +39,8 @@ and lets you choose a password.
 ```
 cd frontend && npm ci && npm run build
 cd ../backend && uv sync
-uv run sentinel setup
-uv run sentinel serve
+uv run breachgrid setup
+uv run breachgrid serve
 ```
 
 Then open http://localhost:8400, sign in and choose **Load the sample office**. A simulated break-in moves through
@@ -69,7 +69,7 @@ the building for about 35 seconds. Nothing on your network is touched.
 
 ### Send your own alert
 
-In `backend`, run `uv run sentinel add-source --name "My script"` to get a key. Then:
+In `backend`, run `uv run breachgrid add-source --name "My script"` to get a key. Then:
 
 ```
 curl http://localhost:8400/api/v1/ingest/alerts -H "Authorization: Bearer YOUR_KEY" -H "Content-Type: application/json" -d "{\"external_id\":\"1\",\"host\":\"ws-eng-01\",\"rule\":\"test\",\"title\":\"My first alert\",\"severity\":\"high\",\"occurred_at\":\"2026-01-01T00:00:00Z\"}"
@@ -81,8 +81,8 @@ curl http://localhost:8400/api/v1/ingest/alerts -H "Authorization: Bearer YOUR_K
 
 | Problem | Fix |
 |---|---|
-| Lost password | In `backend`, run `uv run sentinel reset-password --email you@example.com` |
-| Port 8400 is in use or not allowed | Set `SENTINEL_PORT`, for example `set SENTINEL_PORT=8600`, and start again |
+| Lost password | In `backend`, run `uv run breachgrid reset-password --email you@example.com` |
+| Port 8400 is in use or not allowed | Set `BREACHGRID_PORT`, for example `set BREACHGRID_PORT=8600`, and start again |
 | Sign-in does not stick in Safari | Use Chrome, Edge or Firefox. Safari needs HTTPS for secure cookies |
 
 ## Measured

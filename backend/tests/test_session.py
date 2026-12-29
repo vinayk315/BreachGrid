@@ -5,10 +5,10 @@ from datetime import timedelta
 
 import pytest
 
-from sentinel.identity import service
-from sentinel.identity.access import COOKIE
-from sentinel.identity.rules import ABSOLUTE_LIMIT, IDLE_LIMIT, Role, token_hash
-from sentinel.platform.clock import now
+from breachgrid.identity import service
+from breachgrid.identity.access import COOKIE
+from breachgrid.identity.rules import ABSOLUTE_LIMIT, IDLE_LIMIT, Role, token_hash
+from breachgrid.platform.clock import now
 
 URL = "/api/v1/session"
 

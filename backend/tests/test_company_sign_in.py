@@ -13,10 +13,10 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from pydantic import ValidationError
 
-from sentinel.identity.access import COOKIE
-from sentinel.identity.rules import Role
-from sentinel.identity.sso import CompanySignIn
-from sentinel.platform.settings import Settings
+from breachgrid.identity.access import COOKIE
+from breachgrid.identity.rules import Role
+from breachgrid.identity.sso import CompanySignIn
+from breachgrid.platform.settings import Settings
 from tests.test_contract import check
 
 START, BACK = "/api/v1/session/company", "/api/v1/session/company/callback"
@@ -69,7 +69,7 @@ class Company:
                 now = int(time.time())
                 claims = {
                     "iss": company.url,
-                    "aud": "sentinel",
+                    "aud": "breachgrid",
                     "sub": "42",
                     "iat": now,
                     "exp": now + 300,
@@ -99,7 +99,7 @@ def company():
 def browser(app, client, company, passwords):
     settings = Settings(
         sso_issuer=company.url,
-        sso_client_id="sentinel",
+        sso_client_id="breachgrid",
         sso_client_secret="client-secret",
         sso_name="Example Ltd",
         public_url="http://localhost:8400",
@@ -146,7 +146,7 @@ def refused(browser, company, reason="failed", **answer) -> None:
         {"nonce": "another"},
         {"nonce": None},
         {"aud": "another-application"},
-        {"aud": ["sentinel", "other"], "azp": "other"},
+        {"aud": ["breachgrid", "other"], "azp": "other"},
         {"iss": "https://evil.example"},
         {"exp": 1000},
         {"exp": None},
@@ -237,7 +237,7 @@ def test_settings():
         "sso_issuer": "https://login.example",
         "sso_client_id": "x",
         "sso_client_secret": "x",
-        "public_url": "https://sentinel.example",
+        "public_url": "https://breachgrid.example",
     }
     assert Settings(**complete, password_sign_in=False).sso_name
     for change in ({"sso_issuer": "http://login.example"}, {"public_url": ""}, {"sso_client_secret": ""}):

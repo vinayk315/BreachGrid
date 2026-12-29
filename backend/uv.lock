@@ -2142,7 +2142,7 @@ wheels = [
 ]
 
 [[package]]
-name = "sentinel-x"
+name = "breachgrid"
 version = "0.1.0.dev0"
 source = { editable = "." }
 dependencies = [

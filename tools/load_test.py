@@ -20,15 +20,15 @@ from pathlib import Path
 
 from sqlalchemy import insert
 
-from sentinel.alerts.service import Alerts
-from sentinel.alerts.tables import alerts as alert_table
-from sentinel.identity.access import COOKIE
-from sentinel.identity.rules import Role
-from sentinel.identity.service import Identity
-from sentinel.platform.clock import new_id, to_text
-from sentinel.platform.database import Database
-from sentinel.platform.events import EventBus
-from sentinel.twin import service as twin
+from breachgrid.alerts.service import Alerts
+from breachgrid.alerts.tables import alerts as alert_table
+from breachgrid.identity.access import COOKIE
+from breachgrid.identity.rules import Role
+from breachgrid.identity.service import Identity
+from breachgrid.platform.clock import new_id, to_text
+from breachgrid.platform.database import Database
+from breachgrid.platform.events import EventBus
+from breachgrid.twin import service as twin
 
 PORT = 8498
 DEVICES, STORED, SCREENS = 500, 50_000, 5
@@ -47,7 +47,7 @@ def p95(values: list[float]) -> float:
 
 
 def prepare(folder: Path) -> tuple[str, str]:
-    database = Database(folder / "sentinel.db")
+    database = Database(folder / "breachgrid.db")
     database.migrate()
     password = "a quiet night shift"
     Identity(database).add_user("load@example.com", "Load", Role.VIEWER, password)
@@ -122,9 +122,9 @@ def new_alert(name: str, number: int) -> dict[str, object]:
 def main() -> int:
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as name:
         password, key = prepare(Path(name))
-        environment = os.environ | {"SENTINEL_DATA_DIR": name, "SENTINEL_PORT": str(PORT)}
+        environment = os.environ | {"BREACHGRID_DATA_DIR": name, "BREACHGRID_PORT": str(PORT)}
         service = subprocess.Popen(
-            [sys.executable, "-m", "sentinel", "serve"],
+            [sys.executable, "-m", "breachgrid", "serve"],
             env=environment,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,

@@ -1,6 +1,6 @@
 # Security design
 
-SENTINEL-X shows an attacker where every device is and which ones are vulnerable right now. It must be harder
+BreachGrid shows an attacker where every device is and which ones are vulnerable right now. It must be harder
 to break into than the systems it watches.
 
 **Target:** OWASP ASVS level 2 before v1.0.
@@ -22,7 +22,7 @@ flowchart LR
     S[Alert sources]
     B[Browsers]
   end
-  subgraph Trusted[SENTINEL-X process]
+  subgraph Trusted[BreachGrid process]
     V[Validation and permissions] --> M[Modules]
   end
   S -->|source key| V

@@ -3,9 +3,9 @@
 import pytest
 from fastapi.routing import APIRoute
 
-from sentinel.alerts.routes import from_source
-from sentinel.identity.access import public, signed_in
-from sentinel.identity.rules import GRANTS, Permission, Role, allowed
+from breachgrid.alerts.routes import from_source
+from breachgrid.identity.access import public, signed_in
+from breachgrid.identity.rules import GRANTS, Permission, Role, allowed
 
 # The full matrix from docs/SECURITY-DESIGN.md. Adding a route means adding a line here.
 EVERYONE = set(Role)

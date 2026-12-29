@@ -7,9 +7,9 @@ import yaml
 from fastapi.routing import APIRoute
 from jsonschema import Draft202012Validator, FormatChecker
 
-from sentinel.alerts.rules import Severity, Status
-from sentinel.identity.rules import Role
-from sentinel.platform.limits import AttemptLimiter
+from breachgrid.alerts.rules import Severity, Status
+from breachgrid.identity.rules import Role
+from breachgrid.platform.limits import AttemptLimiter
 from tests.test_permissions import api_routes
 from tests.test_platform import SCHEMA
 

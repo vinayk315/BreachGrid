@@ -6,8 +6,8 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 from sqlalchemy.exc import IntegrityError
 
-from sentinel.audit import service as audit
-from sentinel.identity.rules import Role
+from breachgrid.audit import service as audit
+from breachgrid.identity.rules import Role
 
 
 def test_sign_in_is_recorded(client, sign_in, database):

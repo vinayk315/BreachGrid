@@ -7,10 +7,10 @@ import urllib.request
 
 import pytest
 
-from sentinel.identity.rules import Role
-from sentinel.live.routes import follow_changes
-from sentinel.platform.events import EventBus
-from sentinel.platform.metrics import Metrics, serve_metrics
+from breachgrid.identity.rules import Role
+from breachgrid.live.routes import follow_changes
+from breachgrid.platform.events import EventBus
+from breachgrid.platform.metrics import Metrics, serve_metrics
 
 
 def publish(bus: EventBus, *names: str) -> None:
@@ -92,8 +92,8 @@ def test_r6_changes_reach_an_open_stream(identity, passwords, app, office, clien
 def test_watching_does_not_keep_a_session_alive(identity, passwords, database, monkeypatch):
     from datetime import timedelta
 
-    from sentinel.identity import service
-    from sentinel.platform.clock import now
+    from breachgrid.identity import service
+    from breachgrid.platform.clock import now
 
     session = identity.sign_in("viewer@example.com", passwords[Role.VIEWER], "a")
     monkeypatch.setattr(service, "now", lambda: now() + timedelta(minutes=20))
@@ -121,11 +121,11 @@ def test_metrics_are_counted_and_served_locally(app, send, office):
     send(), send(host="nowhere"), send(key="wrong")
     text = app.state.metrics.text()
     for line in (
-        "sentinel_alerts_accepted_total 2",
-        "sentinel_alerts_unplaced_total 1",
-        'sentinel_alerts_rejected_total{reason="key"} 1',
-        "sentinel_alert_intake_seconds_count 2",
-        "sentinel_open_streams 0",
+        "breachgrid_alerts_accepted_total 2",
+        "breachgrid_alerts_unplaced_total 1",
+        'breachgrid_alerts_rejected_total{reason="key"} 1',
+        "breachgrid_alert_intake_seconds_count 2",
+        "breachgrid_open_streams 0",
     ):
         assert line in text
     metrics = Metrics()
@@ -133,6 +133,6 @@ def test_metrics_are_counted_and_served_locally(app, send, office):
     server = serve_metrics(metrics, 0)
     host, port = server.server_address
     with urllib.request.urlopen(f"http://{host}:{port}/metrics") as response:
-        assert response.read() == b"sentinel_x 1\n"
+        assert response.read() == b"breachgrid_x 1\n"
     server.shutdown(), server.server_close()
     assert host == "127.0.0.1"

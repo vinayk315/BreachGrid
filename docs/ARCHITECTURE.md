@@ -10,7 +10,7 @@ flowchart LR
   A[Security analyst] -->|browser| S
   D[Administrator] -->|browser, command line| S
   W[Alert sources<br/>demo player, scripts<br/>Wazuh from v0.2] -->|HTTPS, source key| S
-  S[SENTINEL-X] --> DB[(Database)]
+  S[BreachGrid] --> DB[(Database)]
   S -.->|from v0.3, read only| L[Language model]
 ```
 
@@ -117,7 +117,7 @@ a colour.
 
 ```text
 backend/
-  sentinel/
+  breachgrid/
     identity/ twin/ alerts/ incidents/ assistant/ audit/ live/   one folder per module
     editor.py                        building changes and import
     demo.py                          sample office and simulation
@@ -137,10 +137,10 @@ docs/
 
 | | One computer | Team server |
 |---|---|---|
-| Start with | `Start SENTINEL-X.bat` or `sentinel serve` | [deploy/compose.yaml](../deploy/compose.yaml) |
+| Start with | `Start BreachGrid.bat` or `breachgrid serve` | [deploy/compose.yaml](../deploy/compose.yaml) |
 | Database | SQLite file | PostgreSQL |
 | HTTPS | Not needed, answers on 127.0.0.1 only | Proxy with automatic certificates |
-| Backup | `sentinel backup` | `pg_dump`, restore tested in CI |
+| Backup | `breachgrid backup` | `pg_dump`, restore tested in CI |
 
 Both run **exactly one process**, because live events stay in memory. Start-up fails if more than one worker is configured. A second
 copy would need events to travel through the database, for example with PostgreSQL `LISTEN/NOTIFY`.

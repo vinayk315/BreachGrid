@@ -33,7 +33,7 @@ export function Workspace({ session }: { session: Session }) {
   return (
     <div className="app">
       <header>
-        <h1>{building ? building.name : 'SENTINEL-X'}</h1>
+        <h1>{building ? building.name : 'BreachGrid'}</h1>
         {building && <Summary building={building} />}
         <span className="person">
           {session.user.name}, {ROLES[session.user.role]}

@@ -3,9 +3,9 @@
 import pytest
 from sqlalchemy.exc import IntegrityError
 
-from sentinel.audit import service as audit
-from sentinel.demo import load_sample_office
-from sentinel.platform.database import MIGRATIONS
+from breachgrid.audit import service as audit
+from breachgrid.demo import load_sample_office
+from breachgrid.platform.database import MIGRATIONS
 from tests.conftest import POSTGRESQL
 from tests.test_platform import SCHEMA
 

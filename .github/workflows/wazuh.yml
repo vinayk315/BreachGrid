@@ -1,7 +1,7 @@
 name: wazuh
 on:
   pull_request:
-    paths: [integrations/wazuh/**, tools/wazuh_test.py, backend/sentinel/alerts/**, .github/workflows/wazuh.yml]
+    paths: [integrations/wazuh/**, tools/wazuh_test.py, backend/breachgrid/alerts/**, .github/workflows/wazuh.yml]
   schedule:
     - cron: "41 3 * * 1"
   workflow_dispatch:

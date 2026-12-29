@@ -1,4 +1,4 @@
--- SENTINEL-X v0.1 reference schema (SQLite 3.38+).
+-- BreachGrid v0.1 reference schema (SQLite 3.38+).
 -- Migrations must produce this structure. tools/check_contracts.py proves the rules below hold.
 -- Times are UTC ISO 8601 text. IDs are UUIDv7 text, so they sort by creation time.
 -- The application must set both of these on every connection.

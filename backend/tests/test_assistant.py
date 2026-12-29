@@ -7,12 +7,12 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import pytest
 from pydantic import ValidationError
 
-from sentinel.assistant import providers
-from sentinel.assistant.providers import Anthropic, ModelUnavailable, Ollama, provider_from
-from sentinel.assistant.rules import has_withheld, number_facts, question, read_answer
-from sentinel.assistant.service import Assistant
-from sentinel.identity.rules import Role
-from sentinel.platform.settings import Settings
+from breachgrid.assistant import providers
+from breachgrid.assistant.providers import Anthropic, ModelUnavailable, Ollama, provider_from
+from breachgrid.assistant.rules import has_withheld, number_facts, question, read_answer
+from breachgrid.assistant.service import Assistant
+from breachgrid.identity.rules import Role
+from breachgrid.platform.settings import Settings
 from tests.assistant_cases import HOSTILE, ORDINARY, hostile_alert
 from tests.test_contract import check
 
@@ -149,7 +149,7 @@ def test_explaining_an_alert(client, office, explain, send, use):
     assert facts["room"] == "Server room"
     assert facts["evidence: from"] == "192.0.2.51"
     assert "Finance" in facts["other active alert"]
-    assert "example.com" not in model.asked[0], "people who use SENTINEL-X are not mentioned"
+    assert "example.com" not in model.asked[0], "people who use BreachGrid are not mentioned"
 
     explain(alert_id)
     assert len(model.asked) == 1, "the same question is not asked twice"
