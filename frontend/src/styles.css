@@ -259,6 +259,11 @@ aside {
   color: var(--quiet);
 }
 
+.alerts .switch button {
+  padding: 0 0.7rem;
+  white-space: nowrap;
+}
+
 .switch button + button {
   margin-left: -1px;
 }
@@ -764,4 +769,49 @@ pre {
 input[type='file'] {
   height: auto;
   padding: 0.5rem;
+}
+
+/* Violet marks AI output and is used for nothing else. */
+.assistant {
+  margin-top: 1rem;
+  padding: 0.25rem 1rem 1rem;
+  border: 1px solid #a78bfa;
+  border-radius: 4px;
+}
+
+.assistant h3 {
+  margin-top: 0.5rem;
+  color: #c4b2fc;
+}
+
+.assistant h4 {
+  margin: 0.75rem 0 0;
+  font-weight: 600;
+}
+
+.assistant ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.assistant li {
+  margin-top: 0.5rem;
+}
+
+.assistant li .muted {
+  display: block;
+}
+
+.assistant button {
+  margin-top: 0.5rem;
+}
+
+.assistant summary {
+  margin-top: 0.75rem;
+  cursor: pointer;
+}
+
+.fact {
+  display: contents;
 }

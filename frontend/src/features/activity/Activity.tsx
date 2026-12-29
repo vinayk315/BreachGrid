@@ -23,6 +23,7 @@ const ACTIONS: Record<string, string> = {
   'space.added': 'Building extended',
   'space.changed': 'Building edited',
   'space.removed': 'Part of building removed',
+  'assistant.asked': 'AI analyst asked',
   'incident.opened': 'Incident opened',
   'incident.changed': 'Incident updated',
   'demo.started': 'Simulation started',

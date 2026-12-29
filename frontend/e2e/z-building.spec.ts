@@ -116,6 +116,21 @@ test('an administrator moves a device, and its room follows', async ({ page }) =
   await expectAccessible(page)
 })
 
+test('the AI analyst shows its evidence and nothing that failed a check', async ({ page }) => {
+  await signIn(page)
+  await alertButton(page, 'Login succeeded after password guessing').click()
+  const panel = page.getByRole('region', { name: 'AI analyst' })
+  await expect(panel.getByText('runs on this computer')).toBeVisible()
+  await panel.getByRole('button', { name: 'Explain this alert' }).click()
+  await expect(panel.getByText('Someone signed in after many wrong passwords.')).toBeVisible()
+  await expect(panel.getByText('Based on: alert title, times seen')).toBeVisible()
+  await expect(panel.getByText('1 statement was removed')).toBeVisible()
+  await expect(panel.getByText('false positive')).toHaveCount(0)
+  await panel.getByText('What the model was given').click()
+  await expect(panel.getByText('srv-files-01').first()).toBeVisible()
+  await expectAccessible(page)
+})
+
 test('related alerts are handled as one incident', async ({ page }) => {
   await signIn(page)
   const details = page.getByRole('complementary', { name: 'Details' })

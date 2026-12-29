@@ -3,12 +3,17 @@
 import os
 from ipaddress import ip_address
 from pathlib import Path
-from typing import Self
+from typing import Literal, Self
+from urllib.parse import urlsplit
 
-from pydantic import Field, model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPOSITORY = Path(__file__).resolve().parents[3]
+
+
+AI_MODELS = {"ollama": "qwen2.5:3b", "anthropic": "claude-haiku-5-5"}
+AI_URLS = {"ollama": "http://127.0.0.1:11434", "anthropic": "https://api.anthropic.com"}
 
 
 def is_loopback(host: str) -> bool:
@@ -31,6 +36,10 @@ class Settings(BaseSettings):
     behind_tls: bool = False
     trusted_proxy: str = ""
     metrics_port: int = Field(default=0, ge=0, le=65535)  # 0 turns metrics off
+    ai_provider: Literal["", "ollama", "anthropic"] = ""  # empty turns the AI analyst off
+    ai_model: str = ""
+    ai_url: str = ""
+    ai_api_key: SecretStr = SecretStr("")
     web_dir: Path = REPOSITORY / "frontend" / "dist"
 
     @property
@@ -52,4 +61,14 @@ class Settings(BaseSettings):
             raise ValueError(
                 "v0.1 keeps live events in memory and must run as one process: unset WEB_CONCURRENCY"
             )
+        if self.ai_provider:
+            self.ai_model = self.ai_model or AI_MODELS[self.ai_provider]
+            self.ai_url = (self.ai_url or AI_URLS[self.ai_provider]).rstrip("/")
+            url = urlsplit(self.ai_url)
+            if not url.hostname or (
+                url.scheme != "https" and not (url.scheme == "http" and is_loopback(url.hostname))
+            ):
+                raise ValueError("SENTINEL_AI_URL must use https, unless the model runs on this computer")
+            if self.ai_provider == "anthropic" and not self.ai_api_key.get_secret_value():
+                raise ValueError("SENTINEL_AI_PROVIDER=anthropic needs SENTINEL_AI_API_KEY")
         return self

@@ -11,6 +11,8 @@ Short records of choices that are expensive to reverse. To change one, add a new
 | 5 | [Three roles](#5-three-roles) | Ten roles plus building-level scoping |
 | 6 | [Contract first](#6-contract-first) | Written API specification |
 | 7 | [Room state is calculated](#7-room-state-is-calculated) | Status stored on each object |
+| 8 | [An alert belongs to one incident](#8-an-alert-belongs-to-one-incident) | One-to-many in one document, many-to-many in another |
+| 9 | [The model is an untrusted source](#9-the-model-is-an-untrusted-source) | AI answers shown as written |
 
 ## 1. Modular monolith in one process
 
@@ -64,3 +66,16 @@ explains why, and never repeats field lists.
 **Context.** The colour of a room is the product's main claim. If it is wrong once, people stop trusting it.
 **Decision.** Calculate it from active alerts every time. Never store it.
 **Consequences.** It cannot disagree with the alert list. An index keeps it fast at the sizes in Q2.
+
+## 8. An alert belongs to one incident
+
+**Context.** The original documents disagreed on this. If an alert could be in two incidents, both could look unfinished because of
+it, and nobody would own it.
+**Decision.** One incident at most, enforced by the primary key of `incident_alerts`. An incident closes only when its alerts are closed.
+**Consequences.** Moving an alert means removing it from one incident and adding it to another.
+
+## 9. The model is an untrusted source
+
+**Context.** Alert text is chosen by attackers, and no prompt reliably stops a model from obeying it.
+**Decision.** The model gets no tools and no instructions from alerts. Its answer is checked in ordinary code before anyone sees it.
+**Consequences.** Some correct sentences are removed. That is better than showing one misleading verdict.

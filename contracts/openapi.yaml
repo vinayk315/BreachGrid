@@ -16,6 +16,7 @@ tags:
   - {name: assets}
   - {name: alerts}
   - {name: incidents}
+  - {name: assistant}
   - {name: ingest}
   - {name: demo}
   - {name: audit}
@@ -314,6 +315,32 @@ paths:
         '409': {$ref: '#/components/responses/Problem'}
         '422': {$ref: '#/components/responses/Problem'}
 
+  /alerts/{id}/explanation:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      tags: [assistant]
+      operationId: explainAlert
+      summary: Ask the AI analyst to explain an alert (analyst, admin)
+      description: 409 means the assistant is off. 503 means the model did not give a usable answer.
+      parameters: [{$ref: '#/components/parameters/Csrf'}]
+      responses:
+        '200': {description: Explanation, content: {application/json: {schema: {$ref: '#/components/schemas/Explanation'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '429': {$ref: '#/components/responses/TooMany'}
+        '503': {$ref: '#/components/responses/Problem'}
+
+  /assistant:
+    get:
+      tags: [assistant]
+      operationId: getAssistant
+      summary: Whether the AI analyst is on, and where it sends data
+      responses:
+        '200': {description: Settings, content: {application/json: {schema: {$ref: '#/components/schemas/Assistant'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+
   /ingest/alerts:
     post:
       tags: [ingest]
@@ -582,3 +609,32 @@ components:
         note: {type: string, maxLength: 2000}
         add_alerts: {type: array, maxItems: 100, items: {type: string, format: uuid}}
         remove_alerts: {type: array, maxItems: 100, items: {type: string, format: uuid}}
+    Assistant:
+      type: object
+      required: [enabled, model, destination, leaves_computer]
+      properties:
+        enabled: {type: boolean}
+        model: {type: string}
+        destination: {type: string, description: The host that receives alert details}
+        leaves_computer: {type: boolean, description: False when the model runs on the same computer}
+    Explanation:
+      type: object
+      required: [model, created_at, facts, findings, checks, removed, suspicious]
+      properties:
+        model: {type: string}
+        created_at: {type: string, format: date-time}
+        facts: {type: array, description: Everything that was sent to the model, items: {$ref: '#/components/schemas/Fact'}}
+        findings: {type: array, items: {$ref: '#/components/schemas/Statement'}}
+        checks: {type: array, description: Suggested next checks, items: {$ref: '#/components/schemas/Statement'}}
+        removed: {type: integer, description: Statements that were dropped because they failed a check}
+        suspicious: {type: boolean, description: The alert contains text that looks like instructions to an AI}
+    Fact:
+      type: object
+      required: [id, label, value]
+      properties: {id: {type: string}, label: {type: string}, value: {type: string}}
+    Statement:
+      type: object
+      required: [text, facts]
+      properties:
+        text: {type: string}
+        facts: {type: array, minItems: 1, items: {type: string}}

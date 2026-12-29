@@ -244,6 +244,45 @@ export interface paths {
         patch: operations["updateAlert"];
         trace?: never;
     };
+    "/alerts/{id}/explanation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask the AI analyst to explain an alert (analyst, admin)
+         * @description 409 means the assistant is off. 503 means the model did not give a usable answer.
+         */
+        post: operations["explainAlert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the AI analyst is on, and where it sends data */
+        get: operations["getAssistant"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ingest/alerts": {
         parameters: {
             query?: never;
@@ -507,6 +546,37 @@ export interface components {
             note?: string;
             add_alerts?: string[];
             remove_alerts?: string[];
+        };
+        Assistant: {
+            enabled: boolean;
+            model: string;
+            /** @description The host that receives alert details */
+            destination: string;
+            /** @description False when the model runs on the same computer */
+            leaves_computer: boolean;
+        };
+        Explanation: {
+            model: string;
+            /** Format: date-time */
+            created_at: string;
+            /** @description Everything that was sent to the model */
+            facts: components["schemas"]["Fact"][];
+            findings: components["schemas"]["Statement"][];
+            /** @description Suggested next checks */
+            checks: components["schemas"]["Statement"][];
+            /** @description Statements that were dropped because they failed a check */
+            removed: number;
+            /** @description The alert contains text that looks like instructions to an AI */
+            suspicious: boolean;
+        };
+        Fact: {
+            id: string;
+            label: string;
+            value: string;
+        };
+        Statement: {
+            text: string;
+            facts: string[];
         };
     };
     responses: {
@@ -1092,6 +1162,58 @@ export interface operations {
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
+        };
+    };
+    explainAlert: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Value from the session response */
+                "X-CSRF-Token": components["parameters"]["Csrf"];
+            };
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Explanation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Explanation"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            429: components["responses"]["TooMany"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getAssistant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Assistant"];
+                };
+            };
+            401: components["responses"]["Problem"];
         };
     };
     ingestAlert: {

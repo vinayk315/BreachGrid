@@ -119,7 +119,9 @@ function Handle({ incident, state, session }: { incident: IncidentDetail; state:
           </div>
         </form>
       ) : active > 0 ? (
-        <p>{active === 1 ? '1 alert is still active.' : `${active} alerts are still active.`} Close them first.</p>
+        <p>{active === 1
+            ? '1 alert is still active. Close it first.'
+            : `${active} alerts are still active. Close them first.`}</p>
       ) : (
         <button type="button" className={closed ? undefined : 'primary'} onClick={() => setAsking(true)}>
           {closed ? 'Reopen incident' : 'Close incident'}

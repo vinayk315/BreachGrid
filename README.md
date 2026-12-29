@@ -8,12 +8,10 @@ A security alert usually names a hostname or an IP address. Someone then has to 
 SENTINEL-X places every device in a 3D model of the building, so when an alert arrives, **the room lights up**.
 
 > [!NOTE]
-> **Status: version 0.1 works with simulated alerts.** The recording shows the running product playing its built-in
-> simulation. Real alerts from Wazuh come with the next milestone.
+> **Status: working, and not yet reviewed for production.** The recording shows the running product playing its built-in
+> simulation. CI also proves the path from a real Wazuh server to the right room.
 
-## The first version
-
-Version 0.1 does one job properly:
+## What it does
 
 1. A source sends an alert.
 2. SENTINEL-X matches it to a device, and the device to a room.
@@ -25,8 +23,8 @@ Version 0.1 does one job properly:
 |---|---|---|
 | M0 Foundation | Sign-in, roles, audit log, automatic checks | Done |
 | M1 Core loop, v0.1 | The five steps above, with a sample office and demo mode | Done |
-| M2 Real alerts, v0.2 | Wazuh connector, incidents, device import | Next |
-| M3 AI analyst, v0.3 | Plain-language explanations that cite their evidence | Planned |
+| M2 Real alerts, v0.2 | Wazuh connector, incidents, device import, building editor | Done |
+| M3 AI analyst, v0.3 | Plain-language explanations that cite their evidence | Done |
 | M4 Production, v1.0 | PostgreSQL, single sign-on, building editor, independent review | Planned |
 
 ## Run it
@@ -57,6 +55,16 @@ the building for about 35 seconds. Nothing on your network is touched.
 3. Choose **Resolve** and explain what you did. When the last alert closes, the room turns dark again.
 4. Open a second browser window beside the first, and watch both change together.
 5. Switch to **Table**. Everything works there too, with the keyboard alone.
+
+### Use it for real
+
+| I want to | How |
+|---|---|
+| Use my own building | **Edit**, then **Remove building**. Then draw your floors and rooms |
+| Add many devices | **Edit**, then **Import devices** with a CSV file |
+| Receive Wazuh alerts | [Wazuh connector](integrations/wazuh/README.md) |
+| Have alerts explained | [AI analyst](docs/AI-ANALYST.md), free on your own computer |
+| Handle related alerts together | Open an alert, then **Incident**, then **Add** |
 
 ### Send your own alert
 
@@ -95,6 +103,7 @@ computer. CI repeats it on every change. The time a screen needs to draw is not 
 | [Product plan](docs/PLAN.md) | Users, requirements with acceptance tests, quality targets, risks |
 | [Architecture](docs/ARCHITECTURE.md) | Modules, alert flow, live updates, failure behaviour, deployment |
 | [Security design](docs/SECURITY-DESIGN.md) | Threats, controls, permissions, alert lifecycle, AI rules |
+| [AI analyst](docs/AI-ANALYST.md) | How to turn it on, what it receives, and its limits |
 | [Decisions](docs/adr/README.md) | What was chosen, what was rejected, and why |
 | [API contract](contracts/openapi.yaml) | OpenAPI 3.1 |
 | [Database schema](contracts/schema.sql) | Tables, constraints and triggers |
