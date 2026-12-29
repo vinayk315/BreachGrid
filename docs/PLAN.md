@@ -19,7 +19,7 @@ that proves the idea and grows only when a real need appears.
 | | Original V1 | This plan, v0.1 |
 |---|---|---|
 | Team | 8 people | 1 developer |
-| Data model | 47 entities | 7 tables |
+| Data model | 47 entities | 8 tables |
 | Services to run | PostgreSQL, TimescaleDB, Redis, Celery, RabbitMQ, Grafana stack | 1 process, 1 database file |
 | Roles | 10 | 3 |
 | First usable demo | End of sprint 5 | Milestone 1 |
